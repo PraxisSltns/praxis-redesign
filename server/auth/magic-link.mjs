@@ -14,7 +14,7 @@ export const LIMITS = { perEmail: 5, perAddress: 30, windowSeconds: 3600 };
 
 export const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 const newToken = () => randomBytes(32).toString("base64url");
-const newId = (prefix) => `${prefix}_${randomBytes(16).toString("hex")}`;
+export const newId = (prefix) => `${prefix}_${randomBytes(16).toString("hex")}`;
 
 export const isEmail = (v) => typeof v === "string" && v.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 const isAnonymousId = (v) => typeof v === "string" && /^anon_[A-Za-z0-9_-]{6,80}$/.test(v);

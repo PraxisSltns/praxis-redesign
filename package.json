@@ -12,6 +12,7 @@
     "dev:api": "node --env-file-if-exists=.env server/index.mjs",
     "test": "vitest run",
     "e2e": "node e2e/scenarios.mjs",
+    "e2e:account": "node --env-file-if-exists=.env server/auth/test-account.mjs",
     "photos:check": "vitest run src/config",
     "dev:up": "docker compose up -d --wait --build",
     "dev:down": "docker compose down",
