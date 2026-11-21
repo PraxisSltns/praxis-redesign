@@ -139,7 +139,7 @@ function siteFile(file) {
 }
 
 /** A reference piece: its crop of the library photograph, with a little room around it. */
-async function referencePhoto(photo) {
+export async function referencePhoto(photo) {
   const buf = siteFile(photo.file);
   if (!buf) throw new Error("library photo missing");
   const sharp = await sharpLib();

@@ -31,3 +31,21 @@ export async function tryOn(request, { signal }) { ... }
 Garment pictures for a request come from the catalogue by `garmentIds`. Turning a provider on also
 needs the page built with `VITE_TRYON_ADAPTER=http` and `VITE_ALLOW_BILLABLE_IMAGES=true`, and the
 try-on consent wording (src/core/images.ts, `TRY_ON_SERVER`) reviewed before launch.
+
+### `fal-tryon.mjs`: FASHN on fal.ai (built, switched off)
+
+`TRYON_PROVIDER=fal-tryon` and `FAL_KEY`. Puts the look's outermost top, then its trousers, on the
+customer's photo (two pictures, $0.075 each by fal's model page on 2026-11-21). The pieces' pictures come
+from Praxis's library photographs by id. `sync_mode` is on, so the picture comes back in the answer and
+no fal address reaches the page.
+
+Before it can run, `server/tryon.mjs` needs all of these:
+
+- `ALLOW_BILLABLE_IMAGES=true`
+- a signed-in account with Premium on the server
+- a budget: `TRYON_BUDGET_USD` (in all) and `TRYON_DAILY_USD` (a day). Both are 0 when unset, so nothing runs
+- under `TRYON_ACCOUNT_DAILY_CAP` try-ons today for that account (default 5)
+
+`GET /api/health` shows the spend under `tryOn`. `FAL_API_BASE` (default `https://fal.run`) and
+`FAL_TRYON_MODEL` (default `fal-ai/fashn/tryon/v1.6`) can be changed. Tests point `FAL_API_BASE` at a
+stand-in.

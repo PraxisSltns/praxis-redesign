@@ -58,6 +58,8 @@ export function createHttpTryOn(endpoint = TRYON_ENDPOINT, fetcher: typeof fetch
       const res = await fetcher(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        // The session cookie: a paid try-on runs only for a signed-in Premium account (server/tryon.mjs).
+        credentials: "include",
         signal: options?.signal,
         body: JSON.stringify({
           requestId: input.requestId ?? newId("tryon"),
