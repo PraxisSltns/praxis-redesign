@@ -43,11 +43,11 @@ export function createSessions(pool, { now = () => new Date() } = {}) {
         `UPDATE sessions s SET last_seen_at = $2
          FROM users u
          WHERE s.session_hash = $1 AND s.user_id = u.user_id AND s.revoked_at IS NULL AND s.expires_at > $2
-         RETURNING u.user_id, u.email, u.display_name`,
+         RETURNING u.user_id, u.email, u.display_name, u.premium`,
         [sha256(token), now()],
       );
       const u = rows[0];
-      return u ? { id: u.user_id, email: u.email, displayName: u.display_name } : null;
+      return u ? { id: u.user_id, email: u.email, displayName: u.display_name, premium: u.premium === true } : null;
     },
     async end(req) {
       const token = tokenFrom(req);

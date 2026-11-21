@@ -86,11 +86,11 @@ export function createMagicLinkProvider({ pool, redis = null, mailer, appOrigin,
         );
         if (!rows.length) throw new AuthError(400, "link_expired", "That link has expired or was already used. Ask for a new one.");
         const { email, anonymous_session_id: anonymousSessionId, consents } = rows[0];
-        const found = await client.query("SELECT user_id, email, display_name FROM users WHERE lower(email) = $1", [email]);
+        const found = await client.query("SELECT user_id, email, display_name, premium FROM users WHERE lower(email) = $1", [email]);
         let user = found.rows[0];
         const isNew = !user;
         if (isNew) {
-          user = (await client.query("INSERT INTO users (user_id, email) VALUES ($1, $2) RETURNING user_id, email, display_name", [newId("user"), email])).rows[0];
+          user = (await client.query("INSERT INTO users (user_id, email) VALUES ($1, $2) RETURNING user_id, email, display_name, premium", [newId("user"), email])).rows[0];
         }
         // Record each consent agreed on the form that the account doesn't already hold at this version.
         for (const c of consents) {
@@ -102,7 +102,7 @@ export function createMagicLinkProvider({ pool, redis = null, mailer, appOrigin,
           );
         }
         await client.query("COMMIT");
-        return { user: { id: user.user_id, email: user.email, displayName: user.display_name }, isNew, anonymousSessionId };
+        return { user: { id: user.user_id, email: user.email, displayName: user.display_name, premium: user.premium === true }, isNew, anonymousSessionId };
       } catch (e) {
         await client.query("ROLLBACK").catch(() => undefined);
         throw e;

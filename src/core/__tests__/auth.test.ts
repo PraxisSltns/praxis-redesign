@@ -304,6 +304,40 @@ describe.skipIf(!ready)("signing in, over HTTP", async () => {
     expect((await pool.query("SELECT 1 FROM account_deletions WHERE email_sha256 = $1", [rows[0].email_sha256])).rowCount).toBe(0);
   });
 
+  it("keeps Premium with the account on the server: given once asked, seen on every device, refused when switched off", async () => {
+    const who = `premium.${stamp}@praxis-test.example`;
+    await call("/api/auth/start", { method: "POST", body: { email: who, anonymousSessionId: `anon_prem${stamp}`, consents } });
+    const first = await call("/api/auth/verify", { method: "POST", body: { token: linkToken() } });
+    expect(first.body.user.premium).toBe(false);
+    const phone = first.cookie!.split(";")[0];
+    expect((await call("/api/auth/me", { cookie: phone })).body.user.premium).toBe(false);
+    // Signed out, from another site, or for anything but the preview plan: refused, and nothing changes.
+    expect((await call("/api/account/premium", { method: "POST", body: { plan: "preview" } })).status).toBe(401);
+    expect((await call("/api/account/premium", { method: "POST", body: { plan: "preview" }, cookie: phone, origin: "https://evil.example" })).status).toBe(403);
+    expect((await call("/api/account/premium", { method: "POST", body: { plan: "gold" }, cookie: phone })).status).toBe(400);
+    expect((await call("/api/auth/me", { cookie: phone })).body.user.premium).toBe(false);
+    // Asked for: kept on the account, so a second device signed in later has it too.
+    expect(await call("/api/account/premium", { method: "POST", body: { plan: "preview" }, cookie: phone })).toMatchObject({ status: 200, body: { user: { email: who, premium: true } } });
+    expect((await call("/api/auth/me", { cookie: phone })).body.user.premium).toBe(true);
+    await call("/api/auth/start", { method: "POST", body: { email: who, anonymousSessionId: `anon_prem2${stamp}`, consents } });
+    const laptop = await call("/api/auth/verify", { method: "POST", body: { token: linkToken() } });
+    expect(laptop.body.user.premium).toBe(true);
+    expect((await call("/api/account/export", { cookie: phone })).body.account.premium).toBe(true);
+    // With PREMIUM_GRANT=off the server gives it to no one.
+    // @ts-expect-error plain JavaScript module
+    const { premiumGrant } = await import("../../../server/auth/routes.mjs");
+    expect([premiumGrant({}), premiumGrant({ PREMIUM_GRANT: "off" }), premiumGrant({ PREMIUM_GRANT: "anything" })]).toEqual(["preview", "off", "preview"]);
+    const off = createServer((req, res) => void handleAccount(req, res, (req.url ?? "").split("?")[0], { pool, provider, env: { ...env, PREMIUM_GRANT: "off" } }));
+    await new Promise<void>((r) => off.listen(0, "127.0.0.1", r));
+    const res = await fetch(`http://127.0.0.1:${(off.address() as AddressInfo).port}/api/account/premium`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: laptop.cookie!.split(";")[0], Origin: ORIGIN },
+      body: JSON.stringify({ plan: "preview" }),
+    });
+    await new Promise((r) => off.close(r));
+    expect(res.status).toBe(403);
+  });
+
   it("limits how many links one address can ask for", async () => {
     const busy = `busy.${stamp}@praxis-test.example`;
     const statuses = [];

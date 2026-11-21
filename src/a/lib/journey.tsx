@@ -18,7 +18,7 @@ import { session } from "../../core/ids";
 import { withdrawConsent, type ImageCategory } from "../../core/images";
 import { PROVIDER_ADDRESS } from "./user";
 import { AUTH_MODE } from "../../core/config";
-import { ACCOUNT_LOOKS_PAGE, accountLooks, claimGuestLooks, removeAccountLook, saveAccountLook, signOutAccount } from "../../core/accountApi";
+import { ACCOUNT_LOOKS_PAGE, accountLooks, claimGuestLooks, currentAccount, removeAccountLook, saveAccountLook, signOutAccount } from "../../core/accountApi";
 import { visibleTo } from "../../core/account";
 import type { SavedLook } from "../../shared/store";
 import { syncAccountRecords } from "../../core/accountRecords";
@@ -32,7 +32,7 @@ export function JourneyProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const reduced = useReducedMotion() ?? false;
   const { mode, setMode } = useMode();
-  const { user, signIn: userSignIn, signOut: userSignOut, grantPremium } = useUser();
+  const { user, signIn: userSignIn, signOut: userSignOut, grantPremium, refreshPremium } = useUser();
   const labStore = useLabStore("a", user?.id);
   const { migrateToAccount, syncAccountLooks, markSynced, notePendingRemoval } = labStore;
 
@@ -106,13 +106,13 @@ export function JourneyProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signIn = useCallback(
-    (email: string | undefined, how: { method: SignInMethod; surface: SignInSurface }, accountId?: string) => {
+    (email: string | undefined, how: { method: SignInMethod; surface: SignInSurface }, accountId?: string, premium?: boolean) => {
       const address = how.method === "email" ? email : PROVIDER_ADDRESS[how.method];
       if (!address) return;
       const anon = anonymousId();
       // A real account: this browser's guest looks go to the server once, and the account's looks from other devices come here.
       const guestLooks = accountId ? labStore.looks.filter((l) => !l.owner?.userId && visibleTo(l, undefined, anon)) : [];
-      const account = userSignIn(address, accountId);
+      const account = userSignIn(address, accountId, premium);
       track("signin_completed", how);
       // Looks first; feedback only once they are safely on the account. A failed write changes nothing.
       const looks = migrateToAccount(account.id, anon);
@@ -178,10 +178,14 @@ export function JourneyProvider({ children }: { children: ReactNode }) {
       if (mine.ok) syncWithAccount(accountId, mine.looks);
       else if (mine.status === 401) signOut();
     });
+    // Premium is the server's: this device's copy follows it (granted on another device, or taken away).
+    void currentAccount().then((me) => {
+      if (live && me.ok && me.user.id === accountId) refreshPremium(me.user.premium === true);
+    });
     return () => {
       live = false;
     };
-  }, [accountId, syncWithAccount, signOut]);
+  }, [accountId, syncWithAccount, signOut, refreshPremium]);
 
   /* The account's wardrobe and feedback: synced on each load and each change of screen (src/core/accountRecords.ts). */
   const { pathname: screen } = useLocation();

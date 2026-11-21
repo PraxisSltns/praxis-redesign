@@ -13,6 +13,8 @@ export interface AccountUser {
   id: string;
   email: string;
   displayName: string | null;
+  /** Premium, as the server keeps it for the account (users.premium). */
+  premium: boolean;
 }
 
 type Answer<T> = ({ ok: true } & T) | { ok: false; status: number; error: string };
@@ -45,6 +47,10 @@ export const accountConsents = () => ACCOUNT_CONSENTS.map(({ category, version }
 
 export const startSignIn = (email: string, anonymousSessionId: string) => post<{ sent: true }>("/api/auth/start", { email, anonymousSessionId, consents: accountConsents() });
 export const verifySignIn = (token: string) => post<{ user: AccountUser; isNew: boolean; anonymousSessionId: string }>("/api/auth/verify", { token });
+/** The signed-in account, with its Premium, or 401 once the session has ended. */
+export const currentAccount = () => call<{ user: AccountUser }>("/api/auth/me");
+/** Premium for the signed-in account, at no charge while payment is a preview (POST /api/account/premium). */
+export const startPremium = () => post<{ user: AccountUser }>("/api/account/premium", { plan: "preview" });
 export const signOutAccount = () => post<{ signedOut: true }>("/api/auth/sign-out", {});
 export const claimGuestLooks = (anonymousSessionId: string, looks: SavedLook[]) => post<{ moved: number; duplicates: number; rejected: number; already: boolean }>("/api/account/claim", { anonymousSessionId, looks });
 export interface AccountConsent {
