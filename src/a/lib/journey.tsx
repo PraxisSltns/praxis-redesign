@@ -3,7 +3,7 @@
  * keep the user where they were; captured images live in session storage.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useLocation, useNavigate, useResolvedPath, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useReducedMotion } from "motion/react";
 import { useLabStore } from "../../shared/store";
 import { useMode } from "./mode";
@@ -27,7 +27,11 @@ import { syncAccountRecords } from "../../core/accountRecords";
 const SIGN_OUT_TAB_KEYS = ["praxis_lab_a_face", "praxis_lab_a_item", "praxis_dna_draft", "praxis_lab_a_removed", "praxis_tryon_photo", "praxis_tryon_request"];
 
 export function JourneyProvider({ children }: { children: ReactNode }) {
-  const base = useResolvedPath("").pathname.replace(/\/$/, "");
+  // Where the app is mounted: the address without the part its "/*" route matched. (React Router 7
+  // resolves "" inside a splat route to the whole current address, which doubled every link.)
+  const { pathname: here } = useLocation();
+  const splat = useParams()["*"] ?? "";
+  const base = (splat && here.endsWith(splat) ? here.slice(0, here.length - splat.length) : here).replace(/\/$/, "");
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const reduced = useReducedMotion() ?? false;

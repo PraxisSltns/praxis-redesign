@@ -147,6 +147,20 @@ async function signInTestAccount(ctx) {
   }, { id: TEST_ACCOUNT.id, name: "E2e-premium", email: TEST_ACCOUNT.email, premium: true, server: true });
 }
 
+/**
+ * React Router 7 changes the address first and draws the new screen a moment later (it renders route
+ * changes as a transition), so a check made the instant the address changes can still see the last
+ * screen. waitForURL here also waits until the page has drawn after the change.
+ */
+function settles(page) {
+  const waitForURL = page.waitForURL.bind(page);
+  page.waitForURL = async (...args) => {
+    await waitForURL(...args);
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 50))));
+  };
+  return page;
+}
+
 async function scenario(id, title, device, fn, { sim, ip, locale, missingFiles, premium, previewSignIn, viewport, reducedMotion, contextOptions, seed } = {}) {
   if (!wanted(id)) return;
   if (skipForSignIn(id, title, device, premium || previewSignIn, { premiumOnly: !previewSignIn })) return;
@@ -169,7 +183,7 @@ async function scenario(id, title, device, fn, { sim, ip, locale, missingFiles, 
       localStorage.setItem("praxis_e2e_fixture", "1");
       for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v));
     }, seed);
-  const page = await ctx.newPage();
+  const page = settles(await ctx.newPage());
   current = { id, title, device, suite: suiteOf(id), checks: [], errors: [], status: "passed" };
   page.on("pageerror", (e) => current.errors.push(e.message));
   page.on("console", (m) => {
@@ -1485,7 +1499,7 @@ if (wanted("TRY7") && !skipForSignIn("TRY7", "The camera opens, shows a live pre
     localStorage.setItem("praxis_lab_a_user", JSON.stringify(u));
     localStorage.setItem("praxis_lab_a_premium", JSON.stringify({ [u.id]: true }));
   }, PREMIUM_USER);
-  const p = await ctx.newPage();
+  const p = settles(await ctx.newPage());
   current = { id: "TRY7", title: "The camera opens, shows a live preview, and the photo taken goes to the preview (Chromium's fake camera, not a physical one)", device: "phone", suite: 4, checks: [], errors: [], status: "passed" };
   p.on("pageerror", (e) => current.errors.push(e.message));
   try {

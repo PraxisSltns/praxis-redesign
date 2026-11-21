@@ -289,7 +289,14 @@ export default async function (H) {
     check(await until(p, "failed", 30000), "the picture failed its checks");
     const text = await note(p).innerText();
     check(/didn’t show these pieces faithfully/.test(text) && /Reference photo shown, not these exact pieces/.test(text), "says why, and that the photo is a reference");
-    check((await printSrc(p)) === "/images/dinner_relaxed_01.jpg", "the library photograph stays, never the failed picture");
+    // The new look crossfades in over the last look's picture while its own picture fails (React Router 7
+    // draws the new look a moment after the address changes), so judge what the look settles on.
+    let shown = await printSrc(p);
+    for (let end = Date.now() + 3000; shown !== "/images/dinner_relaxed_01.jpg" && Date.now() < end; ) {
+      await p.waitForTimeout(100);
+      shown = await printSrc(p);
+    }
+    check(shown === "/images/dinner_relaxed_01.jpg", `the library photograph stays, never the failed picture (${shown})`);
     await shot("failed");
     fakeMode("ok");
     await button(p, /^Try again$/).click();
