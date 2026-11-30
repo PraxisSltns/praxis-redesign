@@ -62,6 +62,17 @@ export const ALLOW_BILLABLE_IMAGES: boolean = env("VITE_ALLOW_BILLABLE_IMAGES") 
  */
 export const TRYON_ADAPTER: "mock" | "http" = env("VITE_TRYON_ADAPTER") === "http" ? "http" : "mock";
 
+/**
+ * Whether pieces can be bought through Praxis. Off unless the build sets VITE_BUYING_OPEN=true. While it
+ * is off no screen offers Check out: Save leads on the results and the pieces can only be looked at.
+ */
+export const BUYING_OPEN: boolean = buyingOpen(env("VITE_BUYING_OPEN"));
+
+/** Only an explicit "true" opens buying; anything else, or nothing, keeps it closed. */
+export function buyingOpen(value: string | undefined): boolean {
+  return value === "true";
+}
+
 /** The one subscription. Style DNA is the experience; Premium is the subscription it belongs to. */
 export const PREMIUM = {
   name: "Premium",

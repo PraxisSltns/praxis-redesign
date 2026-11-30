@@ -1,7 +1,7 @@
 /** Suite 13: the events a full session records, their identifiers, and that nothing sensitive is in them. */
 import { named, toStep, upload } from "./lib.mjs";
 
-const REQUIRED = ["occasion_selected", "question_answered", "styling_submitted", "results_viewed", "outfit_selected", "look_saved", "look_shared", "tryon_opened", "tryon_photo_ready", "photo_consent_given", "wardrobe_item_added", "checkout_initiated", "style_dna_completed"];
+const REQUIRED = ["occasion_selected", "question_answered", "styling_submitted", "results_viewed", "outfit_selected", "look_saved", "look_shared", "tryon_opened", "tryon_photo_ready", "photo_consent_given", "wardrobe_item_added", "pieces_viewed", "style_dna_completed"];
 
 export default async function (H) {
   const { BASE, scenario, check, button, events, history, A, photoFile } = H;
@@ -37,7 +37,7 @@ export default async function (H) {
     await button(p, /^Copy link$/).click();
     await p.keyboard.press("Escape");
     await p.waitForTimeout(300);
-    await button(p, /^Check out/).click();
+    await button(p, /^See the pieces/).click();
     await p.waitForTimeout(500);
     await p.keyboard.press("Escape");
     await p.waitForTimeout(300);
@@ -62,7 +62,7 @@ export default async function (H) {
     for (const n of REQUIRED) check(named(ev, n).length >= 1, `${n} recorded (${named(ev, n).length})`);
     check(named(ev, "question_answered").map((e) => e.properties.step).sort().join() === "1,2,3,4", "one answer event per question, steps 1 to 4");
     check(named(ev, "results_viewed").length === 2, "results counted once per set of looks (two sets: before and after the owned piece)");
-    check(named(ev, "look_saved").length === 1 && named(ev, "look_shared").length === 1 && named(ev, "checkout_initiated").length === 1, "save, share and Check out counted once each");
+    check(named(ev, "look_saved").length === 1 && named(ev, "look_shared").length === 1 && named(ev, "pieces_viewed").length === 1, "save, share and See the pieces counted once each");
     check(ev.every((e) => /^evt_|^[0-9a-f-]{8,}/.test(e.eventId) && !Number.isNaN(Date.parse(e.timestamp)) && e.applicationVersion), "every event has an id, a time and the app version");
     check(new Set(ev.map((e) => e.eventId)).size === ev.length, "event ids are unique");
     check(ev.every((e) => e.anonymousSessionId === anon), "every event carries the visitor's anonymous id");

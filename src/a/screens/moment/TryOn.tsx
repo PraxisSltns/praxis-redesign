@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import { track } from "../../../core/analytics";
+import { BUYING_OPEN } from "../../../core/config";
 import { anonymousId } from "../../../core/identity";
 import { writeJson, session } from "../../../core/ids";
 import { consentFor, IMAGE_POLICIES } from "../../../core/images";
@@ -296,7 +297,7 @@ export function TryOn() {
       const lookActions = (
         <>
           <TextButton onClick={() => setSheet(true)} disabled={selection.chosen.length === 0}>
-            Check out
+            {BUYING_OPEN ? "Check out" : "See the pieces"}
           </TextButton>
           <LinkButton to={back} variant="tertiary">
             Back to your looks
@@ -334,7 +335,7 @@ export function TryOn() {
             </LinkButton>
             <TextButton onClick={retake}>Use another photo</TextButton>
             <TextButton onClick={() => setSheet(true)} disabled={selection.chosen.length === 0}>
-              Check out
+              {BUYING_OPEN ? "Check out" : "See the pieces"}
             </TextButton>
           </div>
         );

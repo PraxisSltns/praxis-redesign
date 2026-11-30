@@ -126,7 +126,7 @@ export default async function (H) {
       });
       check(where > 0.5, "the note sits low on the print, clear of the face");
       check((await printSrc(p)) === "/images/dinner_sharper_01.jpg", "the print shows the look's picture");
-      check((await button(p, /^Check out/).textContent()).includes("$496"), "Check out counts only the store pieces");
+      check((await button(p, /^Save this look/).getAttribute("class")).includes("a-primary"), "Save leads");
 
       // Only free, allowed calls: the store search once, no picture or paid service.
       check(calls.length === 1 && calls[0].service === "product_matching", `one call, the store search (${calls.map((c) => c.service).join(", ")})`);
@@ -137,9 +137,9 @@ export default async function (H) {
     });
   }
 
-  await scenario("P5-14b", "Check out offers only the store pieces; references never enter it", "desktop", async (p, shot) => {
+  await scenario("P5-14b", "The pieces sheet lists only the store pieces; references never enter it", "desktop", async (p, shot) => {
     await hybridResults(p);
-    await button(p, /^Check out/).click();
+    await button(p, /^See the pieces/).click();
     await p.waitForTimeout(600);
     const sheet = await p.getByRole("dialog").innerText();
     check(/Wool Blazer in Charcoal/.test(sheet) && /Merino Crew in Navy/.test(sheet), "the store pieces are there");

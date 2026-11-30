@@ -50,7 +50,7 @@ export default async function (H) {
     await p.waitForURL(/moment\/results/, { timeout: 15000 });
     await p.waitForTimeout(800);
     check(rings.every(Boolean), `a focus ring shows on every answer (${rings.map((r) => (r ? "yes" : "no")).join(", ")})`);
-    const save = await tabTo(p, /^Save$/);
+    const save = await tabTo(p, /^Save this look$/);
     check(Boolean(save) && save.ring, "Save is reached by Tab, with a focus ring");
     await p.keyboard.press("Enter");
     await p.waitForTimeout(600);
@@ -62,7 +62,7 @@ export default async function (H) {
     await scenario("P3-11b", "Every dialog takes focus, keeps Tab inside, closes with Escape and gives focus back", device, async (p) => {
       await toResults(p, A);
       const dialogs = [
-        ["Check out", () => button(p, /^Check out/), /^Check out/],
+        ["The pieces", () => button(p, /^See the pieces/), /^See the pieces/],
         ["Share", () => button(p, /^Share/), /^Share/],
         ["Restyle", () => button(p, /^Restyle/), /Restyle/],
         ["Viewer", () => p.locator("[aria-label^='View ']").first(), /^View /],

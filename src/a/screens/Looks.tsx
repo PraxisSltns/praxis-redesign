@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { track } from "../../core/analytics";
-import { AUTH_MODE } from "../../core/config";
+import { AUTH_MODE, BUYING_OPEN } from "../../core/config";
 import { FRESH, readSession, useJourney, writeSession } from "../lib/journeyContext";
 import type { SavedLook } from "../../shared/store";
 import { LinkButton, PrimaryButton, TextButton } from "../ui/controls";
@@ -120,7 +120,7 @@ export function LookDetail() {
   const selection = usePieceSelection(saved?.look ?? null);
   const outfitId = saved?.look.id;
   const openBuy = useCallback(() => {
-    if (saved && selection.chosen.length > 0) track("checkout_initiated", { recommendationId: saved.recommendationId, outfitId: saved.look.id, pieces: selection.chosen.length, total: selection.total, priceStatus: saved.look.priceStatus ?? "example" });
+    if (saved && selection.chosen.length > 0) track(BUYING_OPEN ? "checkout_initiated" : "pieces_viewed", { recommendationId: saved.recommendationId, outfitId: saved.look.id, pieces: selection.chosen.length, total: selection.total, priceStatus: saved.look.priceStatus ?? "example" });
     setSheet(true);
   }, [saved, selection]);
 
@@ -154,7 +154,7 @@ export function LookDetail() {
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <PrimaryButton onClick={openBuy} disabled={selection.chosen.length === 0} aria-describedby={selection.chosen.length === 0 ? CHECKOUT_REASON_ID : undefined}>
-            Check out
+            {BUYING_OPEN ? "Check out" : "See the pieces"}
           </PrimaryButton>
           <TextButton
             onClick={() => {

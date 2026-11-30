@@ -34,6 +34,7 @@ Phase 2 added one service layer for all nine AI services, with contracts, mocks 
 | `DATABASE_URL`, `DB_*` | `server/db.mjs` (server environment) | a Postgres address; pool size and timeouts | The gateway's Postgres pool. Unset: no database, and `/api/health` reports `db: "off"`. |
 | `REDIS_URL`, `REDIS_CONNECT_TIMEOUT_MS` | `server/redis.mjs` (server environment) | a Redis address | The gateway's Redis client. Unset: `redis: "off"`. |
 | `AI_SERVICE_URL` | `server/health.mjs` (server environment) | the ai service's address, such as `http://ai.railway.internal:8000` | Reported in `/api/health` as `ai` (`up`, `down`, `off`). It doesn't affect the 503. |
+| `VITE_BUYING_OPEN` | `src/core/config.ts` (`BUYING_OPEN`) | `true` or anything else (off) | Off: Save leads on the results and See the pieces opens the sheet to look at, with no Check out. On: Check out leads. |
 | `VITE_AUTH` | `src/core/config.ts` (`AUTH_MODE`) | `preview` (default) or `magic-link` | `preview`: the sign-in screens are a visual preview (no account). `magic-link`: a real account on this server by emailed link, with consents and the guest's saved looks moved to it (`server/auth`). |
 | `AUTH_PROVIDER` | `server/auth/provider.mjs` (server environment) | `magic-link` (default) or `off` | Which AuthProvider signs people in. Another provider (Clerk) implements the same `start` / `finish`. |
 | `APP_ORIGIN` | `server/auth/provider.mjs` (server environment) | the site's address, such as `https://praxis-staging.up.railway.app` | Where emailed sign-in links point, and the origin POSTs must come from. Required in production: the request's Host header is never used. |
@@ -215,7 +216,7 @@ documented in docs/TRY-ON.md. Status: mock functional, integration ready.
 
 ### What the UI already handles
 
-- The check-out sheet (`src/a/ui/PiecesSheet.tsx`) asks a size per piece, reads stock per size (`stockFor`, `src/core/retail.ts:115`), says "Stock not confirmed" unless a live feed says in stock, shows delivery only when given, and shows "Buy at {house}" only for a real route. With no route it shows the disabled "Buying isn't open yet" button and the reason.
+- The check-out sheet (`src/a/ui/PiecesSheet.tsx`) asks a size per piece, reads stock per size (`stockFor`, `src/core/retail.ts:115`), says "Stock not confirmed" unless a live feed says in stock, shows delivery only when given, and shows "Buy at {house}" only for a real route. With no route, and `BUYING_OPEN` on, it shows the disabled "Buying isn't open yet" button and the reason.
 - Leaving for a retailer is tracked as `retailer_redirected` with the route (`src/core/analytics.ts:62`).
 - Sold-out pieces start unticked; test mode `unavailable_products` shows that state.
 - `canPurchase` (`src/core/retail.ts:121`) exists but no screen calls it.

@@ -418,9 +418,9 @@ for (const device of ["desktop", "phone"]) {
       check(/I found 2 looks this time/.test(await body(p)), "says only two looks came back");
       check((await history(p))[0].response.status === "partial", "the answer is marked partial");
       await button(p, /Next look|Previous look/).click().catch(() => {});
-      await button(p, /Check out/).click();
+      await button(p, /^See the pieces/).click();
       await p.waitForTimeout(500);
-      check(/Check out/.test(await body(p)), "Check out still opens");
+      check((await p.getByRole("dialog", { name: "The pieces" }).count()) === 1, "The pieces still open");
       await shot("partial");
     },
     { sim: "partial" },
@@ -435,12 +435,11 @@ for (const device of ["desktop", "phone"]) {
       check(/Sold out/.test(await body(p)), "the piece says Sold out");
       const sold = p.locator(".a-piece", { hasText: "Sold out" }).first();
       check((await sold.getByRole("checkbox").count()) === 0, "a sold-out piece cannot be ticked");
-      await button(p, /Check out/).click();
+      await button(p, /^See the pieces/).click();
       await p.waitForTimeout(600);
       const t = await body(p);
       check(!/Order placed|Purchase \$/.test(t), "no fake order or Purchase button");
-      const buy = p.getByRole("button", { name: /Buying isn/ }).filter({ visible: true }).first();
-      check((await buy.count()) && (await buy.isDisabled()), "the buy button is disabled");
+      check(!/Buying isn/.test(t), "no disabled buy button");
       check((await p.getByRole("link", { name: /Buy at/ }).count()) === 0, "no link out to a retailer");
       await shot("checkout");
     },
@@ -980,7 +979,7 @@ for (const device of ["desktop", "phone"]) {
     }
     await toResults(p, A);
     await run("results");
-    await button(p, /Check out/).click();
+    await button(p, /^See the pieces/).click();
     await p.waitForTimeout(600);
     await run("check-out");
   });
@@ -1225,7 +1224,7 @@ for (const device of ["desktop", "phone"]) {
     await p.waitForTimeout(600);
     await p.goto(p.url().replace(/([?&])done=saved&?/, "$1"));
     await p.waitForTimeout(1000);
-    const save = p.getByRole("button", { name: /^Save$/ }).filter({ visible: true });
+    const save = p.getByRole("button", { name: /^Save this look$/ }).filter({ visible: true });
     if (await save.count()) await save.first().click({ force: true });
     await p.waitForTimeout(600);
     check(((await lab(p)).looks ?? []).length === 1, "one copy");

@@ -186,7 +186,8 @@ Shared property definitions (`src/core/analytics.ts:29` to `src/core/analytics.t
 | --- | --- | --- | --- | --- | --- |
 | `size_selected` | 61 | style_a_moment | **outfitId** string, **garmentId** string, **size** string | A size is picked for a piece in the Check out sheet | `src/a/ui/PiecesSheet.tsx:49` |
 | `retailer_redirected` | 62 | style_a_moment | **outfitId** string, **garmentId** string, **retailerId** string, **route** {retailer_site, affiliate} | A piece's buy link is followed; returns early with no event when the piece has no link. `retailerId` is the piece's `retailerId` or else its `vendor` | `src/a/ui/PiecesSheet.tsx:55` |
-| `checkout_initiated` | 63 | style_a_moment | recommendationId string, **outfitId** string, **pieces** number, **total** number, **priceStatus** {example, estimated, live} | Check out is opened with at least one piece chosen, from results, try-on or a saved look; `priceStatus` falls back to `example` | `src/a/screens/moment/Results.tsx:85`, `src/a/screens/moment/TryOn.tsx:40`, `src/a/screens/Looks.tsx:105` |
+| `pieces_viewed` | 63 | style_a_moment | same as `checkout_initiated` | See the pieces is opened while buying is closed (`BUYING_OPEN` off), from results or a saved look; `checkout_initiated` is sent instead once it opens | `src/a/screens/moment/Results.tsx`, `src/a/screens/Looks.tsx` |
+| `checkout_initiated` | 64 | style_a_moment | recommendationId string, **outfitId** string, **pieces** number, **total** number, **priceStatus** {example, estimated, live} | Check out is opened with at least one piece chosen, from results, try-on or a saved look; `priceStatus` falls back to `example` | `src/a/screens/moment/Results.tsx:85`, `src/a/screens/moment/TryOn.tsx:40`, `src/a/screens/Looks.tsx:105` |
 
 ### Retention
 
