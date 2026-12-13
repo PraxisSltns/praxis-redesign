@@ -1,12 +1,10 @@
-/** See it on me: the request, the stand-in service, the plug-in adapter and the server's check. */
-import { describe, expect, it, vi } from "vitest";
-import { createHttpTryOn, readGeneratedImage } from "../adapters/tryonHttp";
+/** See it on me: the request, the stand-in service, the steps and the adapter's checks. (The jobs behind it: engine-routes.test.ts.) */
+import { describe, expect, it } from "vitest";
+import { readGeneratedImage } from "../adapters/tryonHttp";
 import { IMAGE_POLICIES } from "../images";
 import { buildTryOnRequest, canRetry, checkTryOnRequest, runTryOn, startStep, tryOnReducer, TRYON_MAX_ATTEMPTS, type TryOnOutcome, type TryOnPhoto, type TryOnStep } from "../tryon";
 import { BillableCallBlocked, imageServices, mockTryOn, type GeneratedImage, type TryOnAdapter } from "../vision";
 import { ANON, FIXED_NOW } from "./helpers";
-// @ts-expect-error plain JavaScript module
-import { checkTryOnBody, handleTryOn } from "../../../server/tryon.mjs";
 
 const photo: TryOnPhoto = { image: "data:image/jpeg;base64,AAAA", source: "upload", width: 720, height: 960, consentVersion: IMAGE_POLICIES.try_on.consentVersion, takenAt: FIXED_NOW.toISOString() };
 const request = buildTryOnRequest({
@@ -64,6 +62,20 @@ describe("running a try-on", () => {
     expect((await runTryOn(request, photo, { services: { tryOn: async () => Promise.reject(new Error("net")) } })).error?.code).toBe("network");
   });
 
+  it("passes on each stage's progress, and the job to carry on when trying again", async () => {
+    const seen: { resumeJob?: string; progress: string[] } = { progress: [] };
+    const services = {
+      tryOn: async (input: Parameters<TryOnAdapter["tryOn"]>[0], options?: Parameters<TryOnAdapter["tryOn"]>[1]) => {
+        seen.resumeJob = input.resumeJob;
+        options?.onProgress?.("Putting on the trousers.");
+        return fast({ status: "ready", storageRef: "data:image/jpeg;base64,AAAA" }).tryOn(input);
+      },
+    };
+    const out = await runTryOn(request, photo, { services, resumeJob: "job_1", onProgress: (t) => seen.progress.push(t) });
+    expect(out.status).toBe("ready");
+    expect(seen).toEqual({ resumeJob: "job_1", progress: ["Putting on the trousers."] });
+  });
+
   it("never runs a billable engine while paid image calls are off", async () => {
     let called = false;
     const paid: TryOnAdapter = { id: "paid", version: "1", billable: true, tryOn: async (i) => ((called = true), fast({}).tryOn(i)) };
@@ -89,6 +101,10 @@ describe("the steps", () => {
     s = tryOnReducer(s, { type: "STARTED" });
     s = tryOnReducer(s, { type: "SLOW" });
     expect(s).toMatchObject({ step: "processing", slow: true });
+    // Each stage's progress text, for this request only.
+    s = tryOnReducer(s, { type: "PROGRESS", requestId: "r1", text: "Putting on the jacket." });
+    expect(s).toMatchObject({ step: "processing", progress: "Putting on the jacket." });
+    expect(tryOnReducer(s, { type: "PROGRESS", requestId: "old", text: "x" })).toBe(s);
     // A late answer to an earlier request is ignored.
     expect(tryOnReducer(s, { type: "ANSWERED", outcome: outcome({ requestId: "old" }) })).toBe(s);
     s = tryOnReducer(s, { type: "ANSWERED", outcome: outcome({ status: "not_connected" }) });
@@ -115,16 +131,7 @@ describe("the steps", () => {
   });
 });
 
-describe("the plug-in adapter", () => {
-  it("posts the look and photo to this app's server, never to a provider", async () => {
-    const fetcher = vi.fn(async () => new Response(JSON.stringify({ status: "disabled", outfitId: "o", provider: "none", modelVersion: "none" }), { status: 200 }));
-    const adapter = createHttpTryOn("/api/tryon", fetcher as unknown as typeof fetch);
-    const r = await adapter.tryOn({ requestId: "t", outfitId: "o", garmentIds: ["g"], person: { ref: photo.image, category: "try_on", width: 720, height: 960, consentVersion: "c" } });
-    expect(fetcher).toHaveBeenCalledWith("/api/tryon", expect.objectContaining({ method: "POST" }));
-    expect(r.status).toBe("disabled");
-    expect(adapter.billable).toBe(true);
-  });
-
+describe("the adapter's checks", () => {
   it("turns anything unexpected into a failed answer", () => {
     const f = { outfitId: "o", garmentIds: ["g"] };
     expect(readGeneratedImage(null, f).status).toBe("failed");
@@ -133,28 +140,6 @@ describe("the plug-in adapter", () => {
     expect(readGeneratedImage({ status: "ready", outfitId: "o", storageRef: "javascript:x" }, f).status).toBe("failed");
     expect(readGeneratedImage({ status: "ready", outfitId: "x", storageRef: "https://a" }, f).error?.code).toBe("wrong_outfit");
     expect(readGeneratedImage({ status: "ready", outfitId: "o", storageRef: "https://a/b.jpg" }, f).status).toBe("ready");
-  });
-});
-
-describe("the server's try-on endpoint", () => {
-  const body = { requestId: "t", outfitId: "o", garmentIds: ["g"], person: { image: "data:image/jpeg;base64,AAAA", width: 720, height: 960, consentVersion: "tryon-server-2026-10-11" } };
-
-  it("checks every request before anything else", () => {
-    expect(checkTryOnBody(body)).toBeNull();
-    expect(checkTryOnBody({ ...body, person: { ...body.person, image: "https://elsewhere" } })).toBe("photo_missing");
-    expect(checkTryOnBody({ ...body, person: { ...body.person, consentVersion: "tryon-device-2026-10-11" } })).toBe("consent_missing");
-    expect(checkTryOnBody({ ...body, garmentIds: [] })).toBe("garments_missing");
-  });
-
-  it("answers that no engine is connected when none is set up, and calls nothing", async () => {
-    const { Readable } = await import("node:stream");
-    const req = Object.assign(Readable.from([Buffer.from(JSON.stringify(body))]), { headers: { "content-type": "application/json" } });
-    let status = 0;
-    let sent = "";
-    const res = { writeHead: (s: number) => (status = s), end: (b: string) => (sent = b), writableEnded: false };
-    delete process.env.TRYON_PROVIDER;
-    await handleTryOn(req, res);
-    expect(status).toBe(200);
-    expect(JSON.parse(sent)).toMatchObject({ status: "disabled", outfitId: "o", error: { code: "no_provider" } });
+    expect(readGeneratedImage({ status: "failed", outfitId: "o", jobId: "j", bodyDrawn: true }, f)).toMatchObject({ jobId: "j", bodyDrawn: true });
   });
 });

@@ -61,7 +61,7 @@ describe.skipIf(!ready)("signing in, over HTTP", async () => {
   const { createClient } = await import("redis");
 
   const pool = db();
-  const redis = createClient({ url: `${String(process.env.REDIS_URL).replace(/\/\d+$/, "")}/15` });
+  const redis = createClient({ url: `${(process.env.REDIS_URL ?? "redis://localhost").replace(/\/\d+$/, "")}/15` });
   const ORIGIN = "http://praxis.test";
   const env = { APP_ORIGIN: ORIGIN, CORS_ORIGINS: "" };
   const provider = createMagicLinkProvider({ pool, redis, mailer: createMailer({ AUTH_OUTBOX_LOG: "off" }), appOrigin: ORIGIN });

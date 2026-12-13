@@ -11,9 +11,9 @@
  */
 import { readFileSync } from "node:fs";
 import { AI_SERVICES, FREE_DEFAULTS, providerName } from "./ai.mjs";
-import { readBody } from "./tryon.mjs";
+import { readBody } from "./read-body.mjs";
 import { pictureSpend } from "./visuals.mjs";
-import { tryOnSpend } from "./tryon.mjs";
+import { engineHealth } from "./engine/routes.mjs";
 
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 const STARTED = new Date().toISOString();
@@ -34,7 +34,7 @@ export function health() {
     ...RELEASE,
     startedAt: STARTED,
     ai: { providersSet: configured, freeOn: free, billableAllowed: process.env.ALLOW_BILLABLE_AI === "true" },
-    tryOn: { providerSet: Boolean((process.env.TRYON_PROVIDER ?? "").trim()), billableAllowed: process.env.ALLOW_BILLABLE_IMAGES === "true", ...tryOnSpend() },
+    tryOn: { billableAllowed: process.env.ALLOW_BILLABLE_IMAGES === "true", engine: engineHealth() },
     pictures: { provider: providerName("outfit_visualization") || "none", ...pictureSpend() },
   };
 }

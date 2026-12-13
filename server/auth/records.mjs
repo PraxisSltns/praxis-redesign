@@ -5,8 +5,10 @@
  * one row however often it is sent. A record can only be written or removed by the account that owns it;
  * a feedback id another account holds is refused.
  *
- * Wardrobe photos never come here: only the piece's name, type and colour.
+ * Wardrobe photos never come here: only the piece's name, type and colour. (A photo checked for try-on goes
+ * through a garment job instead; its sealed cut-out is in garment_checks, removed here with the piece.)
  */
+import { storage } from "../storage.mjs";
 const SLOTS = ["top", "bottom", "shoes", "extras"];
 const SOURCES = ["sample", "upload", "described"];
 const KINDS = ["more_like_this", "not_for_me"];
@@ -86,6 +88,10 @@ export function createRecords(pool) {
     async removeWardrobe(user, wardrobeItemId) {
       if (!id(wardrobeItemId, "wardrobe_")) throw bad("Send the piece's wardrobeItemId.");
       const { rowCount } = await pool.query("DELETE FROM wardrobe_items WHERE owner_user_id = $1 AND wardrobe_item_id = $2", [user.id, wardrobeItemId]);
+      // Its try-on check and sealed cut-out go with it (server/engine/garment-store.mjs).
+      const { rows: checks } = await pool.query("DELETE FROM garment_checks WHERE source = 'wardrobe' AND owner_key = $1 AND piece_id = $2 RETURNING cutout_key", [user.id, wardrobeItemId]);
+      const bucket = storage();
+      for (const c of checks) if (c.cutout_key && bucket) await bucket.delete(c.cutout_key).catch(() => console.log("wardrobe delete: a sealed cut-out wasn't removed from the bucket"));
       return { removed: rowCount > 0 };
     },
 

@@ -74,7 +74,7 @@ let landmarker: Promise<Landmarker> | null = null;
  * MediaPipe's wasm writes its start-up notes ("INFO: Created TensorFlow Lite XNNPACK delegate") to
  * console.error, where they read as faults in error monitoring. They are dropped while it works.
  */
-async function quietly<T>(work: () => Promise<T> | T): Promise<T> {
+export async function quietly<T>(work: () => Promise<T> | T): Promise<T> {
   const error = console.error;
   console.error = (...args: unknown[]) => {
     if (typeof args[0] === "string" && /^(INFO:|[IW]\d{4} )/.test(args[0])) return;

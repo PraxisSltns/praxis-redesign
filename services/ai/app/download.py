@@ -1,4 +1,4 @@
-"""Fetches both models' files at their pinned revisions into MODELS_DIR. Run once: at image build time
+"""Fetches the models' files at their pinned revisions (and the pose and face models at their pinned hashes) into MODELS_DIR. Run once: at image build time
 (Dockerfile) or by hand locally (python -m app.download). Nothing is fetched while serving."""
 
 from huggingface_hub import snapshot_download
@@ -17,3 +17,10 @@ if __name__ == "__main__":
         target = local_dir(model)
         snapshot_download(repo_id=model["repo"], revision=model["revision"], local_dir=target, allow_patterns=FILES[model["repo"]])
         print(f"{model['name']} {model['revision'][:7]} -> {target}")
+    from app.pose import POSE, fetch
+
+    print(f"{POSE['name']} {POSE['sha256'][:7]} -> {fetch()}")
+    from app.face import fetch as fetch_faces
+
+    for path in fetch_faces():
+        print(f"{path.name} -> {path}")

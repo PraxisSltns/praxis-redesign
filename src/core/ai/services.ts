@@ -191,7 +191,7 @@ export const DEFINITIONS = {
   virtual_try_on: {
     service: "virtual_try_on",
     ...BASE,
-    timeoutMs: 45_000,
+    timeoutMs: 125_000,
     checkPayload: (p) => (isObj(p) && isStr(p.outfitId) && Array.isArray(p.garmentIds) && p.garmentIds.length > 0 ? checkImage(p.person, "try_on") : "outfit or garments missing"),
     checkResult: (r) => (isObj(r) && isStr(r.outfitId) && isStr(r.imageUrl) && /^(https:|data:image\/)/.test(r.imageUrl) ? null : "not a try-on picture"),
   } satisfies ServiceDefinition<TryOnPayload, TryOnResult>,

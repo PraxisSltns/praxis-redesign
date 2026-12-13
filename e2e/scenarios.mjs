@@ -482,7 +482,7 @@ await scenario("P2C", "A full journey with try-on makes no call to an AI, image 
   const calls = [];
   p.on("request", (r) => {
     const u = new URL(r.url());
-    if ((u.pathname.startsWith("/api/ai/") || (u.pathname === "/api/ai" && r.method() !== "GET")) || u.pathname.startsWith("/api/tryon") || !["127.0.0.1", "localhost", "fonts.googleapis.com", "fonts.gstatic.com"].includes(u.hostname)) calls.push(r.method() + " " + u.host + u.pathname);
+    if ((u.pathname.startsWith("/api/ai/") || (u.pathname === "/api/ai" && r.method() !== "GET")) || u.pathname.startsWith("/api/jobs") || !["127.0.0.1", "localhost", "fonts.googleapis.com", "fonts.gstatic.com"].includes(u.hostname)) calls.push(r.method() + " " + u.host + u.pathname);
   });
   await toResults(p, A);
   await p.goto(p.url().replace("moment/results", "moment/tryon"));

@@ -74,7 +74,7 @@ export default async function (H) {
     check(!/data:image|base64|blob:/.test(all), "no photo data");
     check(!/me\.jpg|\.png|\.heic/i.test(all), "no file names");
     check(!/undertone|contrast|cool|warm/.test(JSON.stringify(named(ev, "style_dna_completed").concat(named(ev, "style_dna_corrected")))), "no Style DNA values, only that it was saved");
-    check(named(ev, "tryon_photo_ready").every((e) => Object.keys(e.properties).join() === "source"), "the photo event says only how the photo was taken");
+    check(named(ev, "tryon_photo_ready").every((e) => Object.keys(e.properties).sort().join() === "framing,source" && ["full", "selfie"].includes(e.properties.framing)), "the photo event says only how the photo was taken and whether it is a selfie");
     check(!ev.some((e) => e.testMode), "nothing is marked as test mode");
   }, { premium: true });
 }

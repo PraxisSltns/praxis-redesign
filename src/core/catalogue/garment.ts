@@ -108,6 +108,7 @@ export function fromStoreProduct(p: StoreProduct): CatalogueGarment | null {
     ...(imageUrl ? { imageUrl } : {}),
     ...(p.lastUpdatedAt ? { lastUpdatedAt: p.lastUpdatedAt } : {}),
     purchase: purchaseRoute(p.purchase) ?? { kind: "none", reason: "not_supported" },
+    ...(p.tryOnReady === true ? { tryOnReady: true } : {}),
   };
   const variant = str(a.variantId, 40);
   return {

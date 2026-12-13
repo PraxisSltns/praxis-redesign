@@ -25,7 +25,7 @@
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { existsSync } from "node:fs";
 import { join, dirname } from "node:path";
-import { readBody } from "./tryon.mjs";
+import { readBody } from "./read-body.mjs";
 import { afterVisual, approval, beforeVisual } from "./visuals.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));

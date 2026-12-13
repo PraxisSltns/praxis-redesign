@@ -31,7 +31,7 @@
  */
 import { allowedOrigins } from "../cors.mjs";
 import { db } from "../db.mjs";
-import { readBody } from "../tryon.mjs";
+import { readBody } from "../read-body.mjs";
 import { createAccounts } from "./account.mjs";
 import { createControls } from "./controls.mjs";
 import { createRecords } from "./records.mjs";

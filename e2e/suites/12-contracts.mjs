@@ -56,9 +56,12 @@ export default async function (H) {
     const live = await (await fetch(`${BASE}/api/ai`)).json();
     check(Array.isArray(live.live) && live.live.every((x) => x.billable === false), `the server lists only free services as live (${live.live?.map((x) => x.provider).join(", ") || "none"})`);
     check((await fetch(`${BASE}/api/ai/face_colour_analysis`, { method: "POST", headers: { "Content-Type": "text/plain" }, body: "hi" })).status === 415, "only JSON is accepted");
-    const tryon = await fetch(`${BASE}/api/tryon`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requestId: "t", outfitId: "o", garmentIds: ["g"], person: { image: "data:image/jpeg;base64,AAAA", width: 720, height: 960, consentVersion: "tryon-server-2026-10-11" } }) });
-    const t = await tryon.json();
-    check(t.status === "disabled" && t.error?.code === "no_provider", "the try-on endpoint makes nothing (no provider)");
+    // The try-on jobs (server/engine/routes.mjs): checked before anything starts; the old route is gone.
+    const job = await fetch(`${BASE}/api/jobs`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "tryon", outfitId: "o", garmentIds: ["g"], consentVersion: "tryon-server-2026-10-11" }) });
+    check(job.status === 400 && (await job.json()).error?.code === "photo_missing", "a try-on job without a photo is refused before it starts");
+    check((await fetch(`${BASE}/api/jobs/00000000-0000-0000-0000-000000000000`)).status === 404, "an unknown job is 404");
+    check((await fetch(`${BASE}/api/jobs`)).status === 405, "jobs are started with POST only");
+    check((await fetch(`${BASE}/api/tryon`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).status !== 200, "the old try-on route is gone");
   });
 
   await scenario("P3-12c", "The page ships no provider key and no direct call to any AI, image or payment API", "node", async () => {
@@ -77,7 +80,7 @@ export default async function (H) {
     const calls = [];
     p.on("request", (r) => {
       const u = new URL(r.url());
-      if ((u.pathname.startsWith("/api/ai/") || (u.pathname === "/api/ai" && r.method() !== "GET")) || u.pathname.startsWith("/api/tryon") || !["127.0.0.1", "localhost", "fonts.googleapis.com", "fonts.gstatic.com"].includes(u.hostname)) calls.push(`${r.method()} ${u.host}${u.pathname}`);
+      if ((u.pathname.startsWith("/api/ai/") || (u.pathname === "/api/ai" && r.method() !== "GET")) || u.pathname.startsWith("/api/jobs") || !["127.0.0.1", "localhost", "fonts.googleapis.com", "fonts.gstatic.com"].includes(u.hostname)) calls.push(`${r.method()} ${u.host}${u.pathname}`);
     });
     await p.goto(`${BASE}/dna/face?mode=light`);
     await p.waitForTimeout(600);

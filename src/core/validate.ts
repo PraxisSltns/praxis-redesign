@@ -105,6 +105,7 @@ function garment(v: unknown): Garment | null {
       sizeAvailability: sizeStock(p.sizeAvailability),
       purchase: purchaseRoute(p.purchase),
       deliveryEstimate: optStr(p.deliveryEstimate, 60),
+      ...(p.tryOnReady === true ? { tryOnReady: true } : {}),
     },
   };
 }

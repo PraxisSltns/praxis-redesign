@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { apiUrl, API_BASE_URL, HAS_BACKEND } from "../config";
 import { AI_ENDPOINT } from "../ai/http";
-import { TRYON_ENDPOINT } from "../adapters/tryonHttp";
+import { JOBS_ENDPOINT } from "../adapters/tryonHttp";
 import { ERROR_ENDPOINT } from "../monitoring";
 // @ts-expect-error plain JavaScript module
 import { allowedOrigins, applyCors } from "../../../server/cors.mjs";
@@ -29,7 +29,7 @@ describe("the server's address in the page", () => {
   it("stays on the page's own origin when no base is set (the default build)", () => {
     expect(API_BASE_URL).toBe("");
     expect(AI_ENDPOINT).toBe("/api/ai");
-    expect(TRYON_ENDPOINT).toBe("/api/tryon");
+    expect(JOBS_ENDPOINT).toBe("/api/jobs");
     expect(ERROR_ENDPOINT).toBe("/api/client-error");
     expect(apiUrl("/api/visuals/img_0123456789abcdef01234567.jpg")).toBe("/api/visuals/img_0123456789abcdef01234567.jpg");
   });

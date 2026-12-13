@@ -3,8 +3,8 @@
  * the SPA fallback to index.html. The page is sent `no-cache` so a deploy shows at once; static files
  * cache hard.
  *
- * It also answers POST /api/tryon, the plug-in point for a real try-on engine (server/tryon.mjs). With
- * no provider set up, the default, it answers that no engine is connected and calls nothing.
+ * It also answers /api/jobs, the AI engine's avatar and try-on jobs (server/engine/routes.mjs). By default
+ * the engine runs against the local stand-in (scripts/tryon-standin.mjs) and calls no paid provider.
  *
  * A page served from another origin (built with VITE_API_BASE_URL) may call /api only from an origin
  * listed in CORS_ORIGINS (server/cors.mjs).
@@ -14,7 +14,10 @@ import { createServer } from "node:http";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
-import { handleTryOn, readBody } from "./tryon.mjs";
+import { readBody } from "./read-body.mjs";
+import { handleJobs } from "./engine/routes.mjs";
+import { handleAvatar } from "./engine/avatar-routes.mjs";
+import { handleGarments } from "./engine/garment-routes.mjs";
 import { handleCutout, handleSearch, isCutoutPath } from "./search.mjs";
 import { handleAccount, isAccountPath } from "./auth/routes.mjs";
 import { handleAi, liveServices } from "./ai.mjs";
@@ -116,13 +119,28 @@ function file(req, res, path, stat) {
 function route(req, res) {
   /* A page served from another origin (VITE_API_BASE_URL) may call /api when CORS_ORIGINS lists it (server/cors.mjs). */
   if (req.url?.startsWith("/api/") && applyCors(req, res)) return;
-  /* The try-on plug-in point (server/tryon.mjs); answers "disabled" until a provider is set up. */
-  if (req.url?.split("?")[0] === "/api/tryon") {
-    if (req.method !== "POST") {
-      res.writeHead(405, { Allow: "POST" });
-      return res.end();
-    }
-    void handleTryOn(req, res);
+  /* The AI engine's jobs (server/engine/routes.mjs): start an avatar or try-on job, ask how it is going, stop it. */
+  if (/^\/api\/jobs(\/|$)/.test(req.url?.split("?")[0] ?? "")) {
+    void handleJobs(req, res).catch(() => {
+      if (!res.headersSent) res.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
+      if (!res.writableEnded) res.end(JSON.stringify({ error: { code: "provider_error", message: "The job could not be read.", retryable: true } }));
+    });
+    return;
+  }
+  /* What is try-on ready (server/engine/garment-routes.mjs): the library's pieces, and his own. */
+  if ((req.url?.split("?")[0] ?? "") === "/api/garments/ready") {
+    void handleGarments(req, res).catch(() => {
+      if (!res.headersSent) res.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
+      if (!res.writableEnded) res.end(JSON.stringify({ error: { code: "garments_error", message: "Try-on readiness could not be read.", retryable: true } }));
+    });
+    return;
+  }
+  /* His avatar (server/engine/avatar-routes.mjs): keep the drawing he picked, encrypted; open it; delete it. */
+  if (/^\/api\/avatar(\/|$)/.test(req.url?.split("?")[0] ?? "")) {
+    void handleAvatar(req, res).catch(() => {
+      if (!res.headersSent) res.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
+      if (!res.writableEnded) res.end(JSON.stringify({ error: { code: "avatar_error", message: "Your avatar could not be reached.", retryable: true } }));
+    });
     return;
   }
   /* Every AI service's plug-in point (server/ai.mjs); each answers "disabled" until its provider is set up. */
@@ -235,3 +253,10 @@ for (const signal of ["SIGTERM", "SIGINT"]) {
 }
 
 server.listen(PORT, () => console.log(`Praxis ${RELEASE.version} (${RELEASE.commit}) on :${PORT}`));
+
+// A host that hasn't had the real garment batch: the library's own photo crops, marked ready once (scripts/seed-library.mjs).
+if (process.env.SEED_LIBRARY_FROM_CROPS === "true") {
+  import("../scripts/seed-library.mjs")
+    .then((m) => m.seedLibraryFromCrops())
+    .catch((e) => console.error(`library seed failed: ${e?.code ?? e?.name ?? "error"}`));
+}

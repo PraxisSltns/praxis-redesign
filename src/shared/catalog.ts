@@ -6,6 +6,7 @@
 import { OUTFITS, type TierType } from "@/lib/outfitLibrary";
 import type { OccasionType } from "@/types/praxis";
 import type { Availability, OutfitRole, PriceStatus, PurchaseRoute, RecommendationFactor } from "@/core/contracts";
+import { OCCASION_TIMES } from "./occasions.mjs";
 
 export type OccasionId = OccasionType;
 
@@ -72,14 +73,8 @@ export const TIMES: readonly ChoiceOption<TimeId>[] = [
   { id: "NIGHT", label: "Night" },
 ];
 
-/** The times that make sense for each occasion: no sunrise dinner, no sunset at the office. */
-const TIME_IDS: Record<OccasionId, readonly TimeId[]> = {
-  DINNER: ["SUNSET", "NIGHT"],
-  WORK: ["DAY", "NIGHT"],
-  DATE: ["DAY", "SUNSET", "NIGHT"],
-  WEDDING: ["SUNRISE", "DAY", "SUNSET", "NIGHT"],
-  PARTY: ["DAY", "SUNSET", "NIGHT"],
-};
+/** The times that make sense for each occasion (src/shared/occasions.mjs, shared with the server's scenes). */
+const TIME_IDS: Record<OccasionId, readonly TimeId[]> = OCCASION_TIMES;
 
 export function timesFor(occasion: OccasionId | null): readonly ChoiceOption<TimeId>[] {
   return occasion ? TIMES.filter((t) => TIME_IDS[occasion].includes(t.id)) : TIMES;

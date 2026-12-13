@@ -11,3 +11,7 @@ e2e/results/
 __pycache__/
 .pytest_cache/
 .models/
+server/engine/templates/review/
+
+# Stack evaluation numbers (scripts/eval-ai-engine.mjs)
+eval-ai-engine-*.csv

@@ -7,8 +7,9 @@ A small FastAPI service for the image and text models the gateway (`server/index
 | `GET /health` | | `ok`, the loaded models with repository, revision and licence, `loadMs` |
 | `POST /cutout` | an image's bytes, `Content-Type: image/*`, up to 15 MB | the garment as a PNG with a transparent background, trimmed to it; `X-Model`, `X-Elapsed-Ms` |
 | `POST /embed` | `{"texts": [...]}` or `{"images": [base64, ...]}`, up to 32 | `{"model", "dim": 768, "vectors": [...], "ms"}`, each vector normalised |
+| `POST /pose` | an image's bytes, `Content-Type: image/*`, up to 15 MB | `{"persons", "width", "height", "poses": [{"box", "keypoints"}], "ms"}`: face, shoulder, hip and foot landmarks with visibility, as shares of the picture. Never the picture. For the avatar's checks (`app/pose.py`) |
 
-The models (`app/models.py`) are BiRefNet for cut-outs and Marqo-FashionSigLIP for vectors, pinned to exact revisions. They load once at start-up from `MODELS_DIR` and never download at run time. `app/download.py` fetches them, and the Dockerfile runs it at build time, so the weights are in the image. Inference runs one call at a time. Cut-outs take tens of seconds on CPU, so only the batch job asks for them (`server/catalogue/process.mjs`). Licences: `docs/integration-dependencies.md`, "Licence inventory".
+The models (`app/models.py`) are BiRefNet for cut-outs and Marqo-FashionSigLIP for vectors, pinned to exact revisions, and MediaPipe Pose Landmarker (full) for `/pose` (`app/pose.py`), pinned by its SHA-256 (Apache-2.0). They load once at start-up from `MODELS_DIR` and never download at run time. `app/download.py` fetches them, and the Dockerfile runs it at build time, so the weights are in the image. Inference runs one call at a time. Cut-outs take tens of seconds on CPU, so only the batch job asks for them (`server/catalogue/process.mjs`). Licences: `docs/integration-dependencies.md`, "Licence inventory".
 
 ## Run
 

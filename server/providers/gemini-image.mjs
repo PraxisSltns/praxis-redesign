@@ -55,8 +55,8 @@ export let costPerImageUsd = 0.134;
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = normalize(join(HERE, "..", ".."));
-const API = () => (process.env.GEMINI_API_BASE ?? "https://generativelanguage.googleapis.com/v1beta").replace(/\/$/, "");
-const KEY = () => (process.env.GEMINI_API_KEY ?? "").trim();
+export const API = () => (process.env.GEMINI_API_BASE ?? "").trim().replace(/\/+$/, "") || "https://generativelanguage.googleapis.com/v1beta";
+export const KEY = () => (process.env.GEMINI_API_KEY ?? "").trim();
 
 let sharpModule = null;
 async function sharpLib() {
@@ -103,13 +103,13 @@ async function modelList(fetcher) {
   }
   return listed;
 }
-async function imageModel(fetcher) {
+export async function imageModel(fetcher) {
   if (MODEL !== "auto") return MODEL;
   const name = pickImageModel(await modelList(fetcher));
   if (!name) throw Object.assign(new Error("No Gemini image model is available to this key."), { code: "not_connected" });
   return name;
 }
-async function checkModel(fetcher) {
+export async function checkModel(fetcher) {
   const named = (process.env.GEMINI_CHECK_MODEL ?? "").trim();
   if (named) return named;
   return pickCheckModel(await modelList(fetcher)) ?? "gemini-flash-latest";
@@ -199,8 +199,8 @@ export function resetBase() {
 
 /* ------------------------------------------------------------ the request */
 
-const imageConfig = () => ({ responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: "3:4", imageSize: "1K" } });
-const inline = (buf) => ({ inlineData: { mimeType: "image/jpeg", data: buf.toString("base64") } });
+export const imageConfig = () => ({ responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: "3:4", imageSize: "1K" } });
+export const inline = (buf) => ({ inlineData: { mimeType: "image/jpeg", data: buf.toString("base64") } });
 
 function describe(g) {
   const a = g.attributes ?? {};
@@ -248,7 +248,7 @@ export function buildImageRequest(pictures, base, fix = []) {
 /* ------------------------------------------------------------ calls */
 
 /** Google's refusal in plain terms; "billing_required" when the key's project has no billing for images. */
-async function googleError(res) {
+export async function googleError(res) {
   let message = "";
   try {
     message = String((await res.json())?.error?.message ?? "");
@@ -260,7 +260,7 @@ async function googleError(res) {
   return Object.assign(new Error(billing ? "Image generation needs billing on the key's Google Cloud project." : `Google answered ${res.status}: ${message.slice(0, 160)}`), { code, retryable: res.status === 429 && !billing ? true : res.status >= 500 });
 }
 
-async function generate(model, request, fetcher, signal) {
+export async function generate(model, request, fetcher, signal) {
   const res = await fetcher(`${API()}/models/${encodeURIComponent(model)}:generateContent`, {
     method: "POST",
     signal,

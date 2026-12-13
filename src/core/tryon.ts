@@ -10,11 +10,17 @@
 import { newId, readJson, session, writeJson } from "./ids";
 import { IMAGE_KEYS, IMAGE_POLICIES } from "./images";
 import { simScenario } from "./sim";
-import { imageServices, type GeneratedImage, type TryOnAdapter } from "./vision";
+import type { BuildId, StatureId } from "../shared/body.mjs";
+import { imageServices, type GeneratedImage, type TryOnAdapter, type TryOnScene } from "./vision";
 
 export const TRYON_CONTRACT = "tryon-2026-10-11";
-/** How long a try-on may run before it is given up as timed out. */
-export const TRYON_TIMEOUT_MS = 45_000;
+/**
+ * How long the page waits for a try-on before giving it up: a little longer than the try-on job's own
+ * deadline on the server (JOBS in server/engine/config.mjs, 240 s), which stops it first.
+ */
+export const TRYON_TIMEOUT_MS = 250_000;
+/** A selfie is an avatar job (150 s) and then a try-on job (240 s). */
+export const TRYON_SELFIE_TIMEOUT_MS = 400_000;
 /** In test mode's timeout scenario, the limit is short so the state can be seen. */
 export const TRYON_SIM_TIMEOUT_MS = 6000;
 /** When a try-on has run this long, the screen says it is taking longer than usual. */
@@ -24,6 +30,10 @@ export interface TryOnPhoto {
   /** A data URL held in this tab. */
   image: string;
   source: "camera" | "upload";
+  /** "selfie": only his face; the body is drawn from `body`. Missing on photos kept before selfies. */
+  framing?: "full" | "selfie";
+  /** The build and height he gave, for a selfie. */
+  body?: { build: BuildId; stature: StatureId };
   width: number;
   height: number;
   /** The consent wording the customer agreed to when giving it. */
@@ -42,7 +52,9 @@ export interface TryOnRequest {
   outfitId: string;
   /** The pieces to show on the customer, in the order they are worn. */
   garmentIds: string[];
-  person: { source: TryOnPhoto["source"]; width: number; height: number; consentVersion: string };
+  person: { source: TryOnPhoto["source"]; framing: "full" | "selfie"; width: number; height: number; consentVersion: string };
+  /** The moment the look is for, so a selfie's body is drawn there. */
+  scene?: TryOnScene;
   adapter: { id: string; version: string };
   createdAt: string;
 }
@@ -68,6 +80,7 @@ export function buildTryOnRequest(input: {
   outfitId: string;
   garmentIds: string[];
   photo: TryOnPhoto;
+  scene?: TryOnScene;
   adapter: { id: string; version: string };
   now?: Date;
   requestId?: string;
@@ -81,7 +94,8 @@ export function buildTryOnRequest(input: {
     stylingRequestId: input.stylingRequestId,
     outfitId: input.outfitId,
     garmentIds: [...input.garmentIds],
-    person: { source: input.photo.source, width: input.photo.width, height: input.photo.height, consentVersion: input.photo.consentVersion },
+    person: { source: input.photo.source, framing: input.photo.framing ?? "full", width: input.photo.width, height: input.photo.height, consentVersion: input.photo.consentVersion },
+    ...(input.scene ? { scene: { ...input.scene } } : {}),
     adapter: input.adapter,
     createdAt: (input.now ?? new Date()).toISOString(),
   };
@@ -94,6 +108,7 @@ export function checkTryOnRequest(request: TryOnRequest, photo: TryOnPhoto | nul
   if (request.garmentIds.length === 0) return "garments_missing";
   if (request.person.consentVersion !== IMAGE_POLICIES.try_on.consentVersion) return "consent_missing";
   if (Math.min(request.person.width, request.person.height) < IMAGE_POLICIES.try_on.minEdge) return "photo_too_small";
+  if (photo.framing === "selfie" && (!photo.body?.build || !photo.body?.stature)) return "body_missing";
   return null;
 }
 
@@ -106,7 +121,16 @@ type Services = Pick<ReturnType<typeof imageServices>, "tryOn">;
 export async function runTryOn(
   request: TryOnRequest,
   photo: TryOnPhoto,
-  options: { signal?: AbortSignal; timeoutMs?: number; services?: Services; adapter?: Pick<TryOnAdapter, "id" | "version"> } = {},
+  options: {
+    signal?: AbortSignal;
+    timeoutMs?: number;
+    services?: Services;
+    adapter?: Pick<TryOnAdapter, "id" | "version">;
+    /** Each stage's progress text, as the engine reports it. */
+    onProgress?: (text: string) => void;
+    /** A failed job to carry on from the stage that failed (the last outcome's image.jobId). */
+    resumeJob?: string;
+  } = {},
 ): Promise<TryOnOutcome> {
   const started = Date.now();
   const services = options.services ?? imageServices();
@@ -122,7 +146,7 @@ export async function runTryOn(
   const onAbort = () => controller.abort();
   outer?.addEventListener("abort", onAbort, { once: true });
   let timedOut = false;
-  const limit = options.timeoutMs ?? (simScenario() === "timeout" ? TRYON_SIM_TIMEOUT_MS : TRYON_TIMEOUT_MS);
+  const limit = options.timeoutMs ?? (simScenario() === "timeout" ? TRYON_SIM_TIMEOUT_MS : photo.framing === "selfie" ? TRYON_SELFIE_TIMEOUT_MS : TRYON_TIMEOUT_MS);
   const timer = setTimeout(() => {
     timedOut = true;
     controller.abort();
@@ -135,8 +159,11 @@ export async function runTryOn(
         outfitId: request.outfitId,
         garmentIds: request.garmentIds,
         person: { ref: photo.image, category: "try_on", width: photo.width, height: photo.height, consentVersion: photo.consentVersion },
+        ...(photo.framing === "selfie" ? { framing: "selfie" as const, body: photo.body } : {}),
+        ...(request.scene ? { scene: request.scene } : {}),
+        ...(options.resumeJob ? { resumeJob: options.resumeJob } : {}),
       },
-      { signal: controller.signal },
+      { signal: controller.signal, onProgress: options.onProgress },
     );
     if (image.outfitId !== request.outfitId) return done("failed", { error: { code: "wrong_outfit", message: "The answer was for a different look.", retryable: true } });
     if (image.status === "ready" && image.storageRef) return done("ready", { image });
@@ -180,7 +207,7 @@ export type TryOnStep =
   | { step: "capture" }
   | { step: "preview"; photo: TryOnPhoto }
   | { step: "submitted"; photo: TryOnPhoto; requestId: string; attempt: number }
-  | { step: "processing"; photo: TryOnPhoto; requestId: string; attempt: number; slow: boolean }
+  | { step: "processing"; photo: TryOnPhoto; requestId: string; attempt: number; slow: boolean; progress?: string }
   | { step: "result"; photo: TryOnPhoto; outcome: TryOnOutcome; attempt: number }
   | { step: "cancelled"; photo: TryOnPhoto };
 
@@ -192,6 +219,7 @@ export type TryOnEvent =
   | { type: "CONFIRM"; requestId: string }
   | { type: "STARTED" }
   | { type: "SLOW" }
+  | { type: "PROGRESS"; requestId: string; text: string }
   | { type: "ANSWERED"; outcome: TryOnOutcome }
   | { type: "CANCEL" }
   | { type: "RETRY"; requestId: string };
@@ -215,6 +243,8 @@ export function tryOnReducer(state: TryOnStep, event: TryOnEvent): TryOnStep {
       return state.step === "submitted" ? { step: "processing", photo: state.photo, requestId: state.requestId, attempt: state.attempt, slow: false } : state;
     case "SLOW":
       return state.step === "processing" ? { ...state, slow: true } : state;
+    case "PROGRESS":
+      return state.step === "processing" && state.requestId === event.requestId && state.progress !== event.text ? { ...state, progress: event.text } : state;
     case "ANSWERED":
       if ((state.step !== "processing" && state.step !== "submitted") || event.outcome.requestId !== state.requestId) return state;
       if (event.outcome.status === "cancelled") return { step: "cancelled", photo: state.photo };
