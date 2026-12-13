@@ -21,9 +21,11 @@ import { Build } from "./screens/moment/Build";
 import { Question } from "./screens/moment/Question";
 import { Results } from "./screens/moment/Results";
 import { TryOn } from "./screens/moment/TryOn";
+import { Avatar } from "./screens/avatar/Avatar";
 import { You, YouFace, YouItem } from "./screens/moment/You";
 import { DnaBuild, DnaHome, DnaResult } from "./screens/dna/DnaResult";
 import { DnaFace, DnaFit, DnaInspiration, DnaLifestyle } from "./screens/dna/DnaSteps";
+import { OPEN_ACCESS } from "../core/config";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { Gate } from "./ui/Gate";
 import { TestModeTag } from "./ui/TestModeTag";
@@ -43,7 +45,7 @@ function Fallback() {
  */
 function DnaOnly({ children }: { children: ReactNode }) {
   const { href, user, store } = useJourney();
-  if (user?.premium || store.dna) return <>{children}</>;
+  if (OPEN_ACCESS || user?.premium || store.dna) return <>{children}</>;
   return <Navigate to={href("", { gate: "dna" })} replace />;
 }
 
@@ -51,8 +53,15 @@ function DnaOnly({ children }: { children: ReactNode }) {
 function TryOnOnly({ children }: { children: ReactNode }) {
   const { href, user, answers } = useJourney();
   if (!answers.spend) return <Navigate to={href("", { gate: null })} replace />;
-  if (user?.premium) return <>{children}</>;
+  if (OPEN_ACCESS || user?.premium) return <>{children}</>;
   return <Navigate to={href("moment/results", { gate: "tryon" })} replace />;
+}
+
+/** The avatar is kept in his account, so it needs Premium (or a deployment open to visitors). */
+function AvatarOnly({ children }: { children: ReactNode }) {
+  const { href, user } = useJourney();
+  if (OPEN_ACCESS || user?.premium) return <>{children}</>;
+  return <Navigate to={href("", { gate: "tryon" })} replace />;
 }
 
 function Shell() {
@@ -76,6 +85,7 @@ function Shell() {
           <Route path="moment/build" element={<Build />} />
           <Route path="moment/results" element={<Results />} />
           <Route path="moment/tryon" element={<TryOnOnly><TryOn /></TryOnOnly>} />
+          <Route path="avatar" element={<AvatarOnly><Avatar /></AvatarOnly>} />
           <Route path="looks" element={<Looks />} />
           <Route path="looks/:id" element={<LookDetail />} />
           <Route path="dna" element={<DnaOnly><DnaHome /></DnaOnly>} />

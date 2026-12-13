@@ -384,6 +384,11 @@
   gap: 8px;
 }
 
+/* ChoiceList columns={2}: the flex column above would otherwise win over Tailwind's grid. */
+[data-concept="a"] .a-answers.grid {
+  display: grid;
+}
+
 [data-concept="a"] .a-answers .a-control {
   width: 100%;
   justify-content: flex-start;
@@ -443,6 +448,12 @@
   align-items: flex-start;
   margin-top: 16px;
   padding-bottom: 8px;
+}
+
+/* The avatar's drawings in the words column (desktop): lined up with the text above them. */
+[data-concept="a"] .a-thumbs.a-thumbs-start {
+  justify-content: flex-start;
+  margin-top: 0;
 }
 
 [data-concept="a"] .a-thumb {
@@ -1491,4 +1502,35 @@
   min-height: 36px;
   padding-inline: 14px;
   font-size: 14px;
+}
+
+/* A try-on's stages: a ring to come, a filled dot done, a ring in ink for the one in progress. */
+.a-step-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid var(--faint);
+}
+
+.a-step-dot[data-state="done"] {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.a-step-dot[data-state="now"] {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px var(--accent-tint);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .a-step-dot[data-state="now"] {
+    animation: a-step-breathe 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes a-step-breathe {
+  50% {
+    box-shadow: 0 0 0 5px var(--accent-tint);
+  }
 }

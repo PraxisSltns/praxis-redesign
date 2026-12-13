@@ -3,6 +3,10 @@
  * photo only in this tab. Pieces can be added, corrected and removed here, and used in a set of looks
  * (here when the looks are open, or from Make it yours on the results). A photo's main colour is read
  * on the device to fill in the colour; the customer says what the piece is, and can change the colour.
+ *
+ * With the try-on engine on (VITE_TRYON_ADAPTER=http), a piece with a photo can be made try-on ready: under
+ * its own consent, the photo is checked and cut out on the server (src/core/wardrobeTryOn.ts). A photo that
+ * fails says why and what to do, and he can try another.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { RECORDS_SYNCED } from "../../core/accountRecords";
@@ -13,6 +17,9 @@ import { anonymousId } from "../../core/identity";
 import { shortHash } from "../../core/ids";
 import { NAMED } from "../../core/colour";
 import { consentFor, IMAGE_POLICIES } from "../../core/images";
+import { TRYON_ADAPTER } from "../../core/config";
+import { checkPiece } from "../../core/wardrobeTryOn";
+import { readiness } from "../lib/tryonReadiness";
 import { wardrobeRef } from "../../core/request";
 import { imageServices } from "../../core/vision";
 import { useJourney, type Slot } from "../lib/journeyContext";
@@ -37,6 +44,135 @@ function PieceTile({ photo, label, colour }: { photo: string | null; label: stri
 }
 
 const defaultName = (slot: Slot) => `Your own ${SLOT_LABEL[slot].toLowerCase()}`;
+
+type TryOnState =
+  | { step: "unknown" }
+  | { step: "asking" }
+  | { step: "checking"; progress: string | null }
+  | { step: "ready" }
+  | { step: "retake"; title: string; hint: string }
+  | { step: "error" };
+
+/**
+ * Whether his piece can be shown in See it on me, and the way to get it there. Only tops, bottoms and shoes
+ * with a photo in this tab can be checked; extras are never put on.
+ */
+function TryOnLine({ entry, photo, onPhoto }: { entry: WardrobeEntry; photo: string | null; onPhoto: (photo: string) => void }) {
+  const [state, setState] = useState<TryOnState>({ step: "unknown" });
+  const [error, setError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    void readiness().then((r) => {
+      const known = r.wardrobe.get(entry.wardrobeItemId);
+      if (live.current && known?.ready) setState({ step: "ready" });
+    });
+    return () => {
+      live.current = false;
+    };
+  }, [entry.wardrobeItemId]);
+
+  const run = async (image: string) => {
+    setError(null);
+    setState({ step: "checking", progress: null });
+    const out = await checkPiece({ photo: image, wardrobeItemId: entry.wardrobeItemId, slot: entry.slot }, { onProgress: (progress) => live.current && setState({ step: "checking", progress }) });
+    if (!live.current) return;
+    void readiness(true);
+    if (!out.ok) return setState({ step: "error" });
+    track("wardrobe_item_checked", { slot: entry.slot, ready: out.ready });
+    setState(out.ready ? { step: "ready" } : { step: "retake", title: out.title, hint: out.hint });
+  };
+  const start = () => (photo ? (consentFor("wardrobe_tryon") ? void run(photo) : setState({ step: "asking" })) : fileRef.current?.click());
+
+  const onFile = async (file: File | undefined) => {
+    if (!file) return;
+    const refused = rejectFile(file, "wardrobe_garment");
+    if (refused) return setError(problemText(refused));
+    try {
+      const original = await fileToDataUrl(file);
+      const problem = await rejectImage(original, "wardrobe_garment");
+      if (problem) return setError(problemText(problem));
+      const next = await shrinkImage(original);
+      onPhoto(next);
+      if (consentFor("wardrobe_tryon")) void run(next);
+      else setState({ step: "asking" });
+    } catch {
+      setError("I couldn’t read that photo. Try another one.");
+    }
+  };
+
+  if (entry.slot === "extras") return null;
+  const picker = (
+    <input
+      ref={fileRef}
+      type="file"
+      accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+      className="sr-only"
+      tabIndex={-1}
+      aria-label={`Upload another photo of ${entry.label}`}
+      onChange={(e) => {
+        void onFile(e.target.files?.[0]);
+        e.target.value = "";
+      }}
+    />
+  );
+  return (
+    <div className="mt-2">
+      {state.step === "ready" && <p className="text-[13px] leading-5 text-[var(--muted)]">Ready to try on.</p>}
+      {state.step === "checking" && (
+        <p role="status" className="text-[13px] leading-5 text-[var(--muted)]">
+          {state.progress ?? "Checking the photo of your piece."}
+        </p>
+      )}
+      {state.step === "asking" && (
+        <PhotoConsent
+          category="wardrobe_tryon"
+          declineLabel="Not now"
+          onAgree={() => {
+            const image = photo;
+            if (image) void run(image);
+            else setState({ step: "unknown" });
+          }}
+          onDecline={() => setState({ step: "unknown" })}
+        />
+      )}
+      {state.step === "retake" && (
+        <div role="alert">
+          <p className="text-[15px] leading-6">{state.title}</p>
+          <p className="text-[13px] leading-5 text-[var(--muted)]">{state.hint}</p>
+        </div>
+      )}
+      {state.step === "error" && (
+        <p role="alert" className="text-[13px] leading-5 text-[var(--muted)]">
+          I couldn’t check it just now. Nothing was kept.
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="text-[15px] text-[var(--error)]">
+          {error}
+        </p>
+      )}
+      {(state.step === "unknown" || state.step === "retake" || state.step === "error") && (
+        <div className="-ml-2 flex flex-wrap items-center">
+          {state.step === "unknown" ? (
+            <TextButton onClick={start} aria-label={`Get ${entry.label} ready to try on`}>
+              {photo ? "Get it ready to try on" : "Add a photo to try it on"}
+            </TextButton>
+          ) : state.step === "error" && photo ? (
+            <TextButton onClick={() => void run(photo)}>Try again</TextButton>
+          ) : null}
+          {state.step !== "unknown" && (
+            <TextButton onClick={() => fileRef.current?.click()} aria-label={`Try another photo of ${entry.label}`}>
+              Try another photo
+            </TextButton>
+          )}
+        </div>
+      )}
+      {picker}
+    </div>
+  );
+}
 
 interface Draft {
   slot: Slot | null;
@@ -256,6 +392,7 @@ export function Wardrobe() {
                           <p className="text-[13px] leading-5 text-[var(--muted)]">{pieceLine(e)}</p>
                         </div>
                       </div>
+                      {TRYON_ADAPTER === "http" && e.source !== "sample" && <TryOnLine entry={e} photo={photo} onPhoto={(p) => (setWardrobePhoto(e.wardrobeItemId, p), setVersion((v) => v + 1))} />}
                       <div className="-ml-2 mt-1 flex flex-wrap items-center">
                         {fromLooks && (
                           <TextButton onClick={() => use(e)} aria-label={`Use ${e.label} in my looks`} style={{ color: "var(--text)" }}>

@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { track } from "../../core/analytics";
+import { OPEN_ACCESS } from "../../core/config";
 import { OCCASIONS, STAND_IN_PORTRAIT, timesFor, type OccasionId } from "../../shared/catalog";
 import { FRESH, useGated, useJourney } from "../lib/journeyContext";
 import { LinkButton } from "../ui/controls";
@@ -48,7 +49,7 @@ function StyleDna() {
       <div className="a-dna-copy">
         <p className="a-label flex items-center gap-3">
           Introducing Style DNA
-          <span className="a-tag">Premium</span>
+          {!OPEN_ACCESS && <span className="a-tag">Premium</span>}
         </p>
         <h2 id="dna-title" className="a-display a-dna-title mt-4">
           Your style. More personal.

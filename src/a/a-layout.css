@@ -1112,3 +1112,27 @@
     transition: none;
   }
 }
+
+/* A try-on result on a phone or tablet: the picture runs the full width of the screen, at its own 3:4,
+   and the look's details follow under it. On desktop it sits in its half beside them (bleedDesktop). */
+@media (max-width: 1023px) {
+  .a-stage > .a-split[data-band="result"] > .a-canvas {
+    height: auto;
+    padding: 0;
+  }
+
+  .a-split[data-band="result"] .a-frame-room {
+    container-type: normal;
+    display: block;
+  }
+
+  .a-split[data-band="result"] .a-print {
+    width: 100%;
+    height: auto;
+  }
+
+  .a-split[data-band="result"] .a-frame {
+    aspect-ratio: 3 / 4;
+    height: auto;
+  }
+}

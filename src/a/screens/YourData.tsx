@@ -17,6 +17,8 @@ import { useJourney } from "../lib/journeyContext";
 import { Link } from "react-router-dom";
 import { PrimaryButton, TextButton } from "../ui/controls";
 import { TopBar } from "../ui/TopBar";
+import { YourAvatar } from "../ui/YourAvatar";
+import { TRYON_ADAPTER } from "../../core/config";
 
 function Line({ label, value, action }: { label: string; value: string; action?: React.ReactNode }) {
   return (
@@ -251,6 +253,8 @@ export function YourData() {
             action={ownedItem?.image || hasPiecePhotos ? <TextButton onClick={() => deletePhoto("item")}>Delete</TextButton> : undefined}
           />
         </div>
+
+        {TRYON_ADAPTER === "http" ? <YourAvatar avatarHref={href("avatar")} /> : null}
 
         {AUTH_MODE === "magic-link" && user ? (
           <AccountConsents

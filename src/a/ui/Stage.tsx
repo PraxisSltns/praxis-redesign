@@ -18,8 +18,8 @@ interface StageProps {
   children: ReactNode;
   /** The pinned action row. Omit it when no primary action exists. */
   actions?: ReactNode;
-  /** Mobile band: 45% of the viewport while answering, 42% once looks exist. */
-  band?: "answer" | "looks" | "home";
+  /** Mobile band: 45% of the viewport while answering, 42% once looks exist; a try-on result runs full width. */
+  band?: "answer" | "looks" | "home" | "result";
 }
 
 export function Stage({ spine, back, wordmark, canvas, children, actions, band = "answer" }: StageProps) {

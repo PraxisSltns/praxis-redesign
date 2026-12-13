@@ -14,7 +14,8 @@ import { motion } from "motion/react";
 import { ChevronLeft, ChevronRight, Maximize2 } from "lucide-react";
 import { Navigate } from "react-router-dom";
 import { track } from "../../../core/analytics";
-import { BUYING_OPEN } from "../../../core/config";
+import { BUYING_OPEN, TRYON_ADAPTER } from "../../../core/config";
+import { useTryOnReadiness } from "../../lib/tryonReadiness";
 import { recordSelection } from "../../../core/data";
 import { anonymousId } from "../../../core/identity";
 import { FRESH, useGated, useJourney } from "../../lib/journeyContext";
@@ -119,6 +120,8 @@ export function Results() {
   const hero = resolved?.hero ?? null;
   const recommendationId = response?.recommendationId ?? null;
   const selection = useTrackedSelection(usePieceSelection(hero), hero?.id ?? null, recommendationId);
+  /* See it on me only for a look whose worn pieces are all try-on ready (src/core/tryonReady.ts). */
+  const tryable = useTryOnReadiness(response?.outfits.find((o) => o.outfitId === hero?.id) ?? null, TRYON_ADAPTER === "http");
   const label = occasionLabel(answers.occasion);
   const shared = params.get("via") !== null && !answers.done;
   /** On a shared link, the look the sender had open when they shared: the one they're asking about. */
@@ -351,11 +354,13 @@ export function Results() {
                 <section className="mt-6" aria-label="Make it yours">
                   <p className="a-label text-[var(--muted)]" aria-hidden="true">Make it yours</p>
                   <div className="a-personal mt-3">
-                    <button type="button" onClick={seeOnMe} className="a-personal-card">
-                      <span className="title">See it on me</span>
-                      <span className="line">Preview this look on you.</span>
-                      <PremiumMark show={!premium} price />
-                    </button>
+                    {tryable ? (
+                      <button type="button" onClick={seeOnMe} className="a-personal-card">
+                        <span className="title">See it on me</span>
+                        <span className="line">Preview this look on you.</span>
+                        <PremiumMark show={!premium} price />
+                      </button>
+                    ) : null}
                     <button type="button" onClick={() => go("moment/you/item")} className="a-personal-card">
                       <span className="title">{answers.item ? "Change my piece" : "Use something I own"}</span>
                       <span className="line">{answers.item ? "Build the looks around another piece." : "Build the looks around a piece you have."}</span>

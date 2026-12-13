@@ -7,6 +7,7 @@
  */
 import { useCallback, useState } from "react";
 import { startPremium } from "../../core/accountApi";
+import { OPEN_ACCESS } from "../../core/config";
 import { userIdFor } from "../../core/identity";
 import { local, readJson, writeJson } from "../../core/ids";
 
@@ -86,8 +87,10 @@ function write(user: LabUser | null): void {
 }
 
 /** Which steps a gated action still needs for this user. The intro shows to anyone without Premium. */
-export function stepsFor(kind: GateKind, user: LabUser | null, options: { hasDna?: boolean } = {}): GateStep[] {
+export function stepsFor(kind: GateKind, user: LabUser | null, options: { hasDna?: boolean; open?: boolean } = {}): GateStep[] {
   const steps: GateStep[] = [];
+  // Open access: try-on and Style DNA need no sign-in and no Premium. Signing in on purpose still works.
+  if ((options.open ?? OPEN_ACCESS) && kind !== "signin") return steps;
   const premiumFeature = kind === "tryon" || kind === "dna";
   if (premiumFeature && !user?.premium && !(kind === "dna" && options.hasDna)) steps.push("intro");
   if (!user) steps.push("signin");
