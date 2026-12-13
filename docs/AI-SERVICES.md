@@ -42,7 +42,7 @@ Error codes: `validation_error`, `invalid_response`, `provider_error`, `timeout`
 | 1 | `styling_recommendation` | `StylingRequest` (every quiz answer, owned piece, Style DNA, feedback) | `StylingResponse`: title, rationale, factors, garments, product refs, pricing, wardrobe ownership, image refs, provider version, error | 20 s | 1 |
 | 2 | `styling_explanation` | request + `outfitId` | summary, factors, source `mock_rules` or `model` | 10 s | 1 |
 | 3 | `outfit_visualization` | `outfitId`, `garmentIds` | `imageUrl`, fidelity `exact` or `representative`, `generated` | 30 s | 1 |
-| 4 | `virtual_try_on` | `outfitId`, `garmentIds`, person photo ref with consent | `imageUrl` | 45 s | 1 |
+| 4 | `virtual_try_on` | `outfitId`, `garmentIds`, person photo ref with consent | `imageUrl` | 125 s | 1 |
 | 5 | `face_colour_analysis` | face photo ref with consent | undertone, contrast, source `sample` or `model` | 15 s | 1 |
 | 6 | `body_fit_analysis` | preferred fit, or a full-length photo ref with consent | recommended fit, source `self_reported` or `model`, notes | 15 s | 1 |
 | 7 | `garment_recognition` | garment photo ref with consent, slot hint | slot, category, colour, source `customer` or `model` | 15 s | 1 |

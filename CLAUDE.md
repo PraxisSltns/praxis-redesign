@@ -93,3 +93,15 @@ brown accent). **The live build is the source of truth.**
 11 (P3) Copy: mixed UK and US spelling.
 
 12 (P3) Home: the Style DNA photo shows what looks like the Riyadh skyline for a Lebanon-first launch.
+
+## 8. AI engine ground rules
+
+- Never call a real paid provider (fal, FASHN, Google Gemini, AWS Rekognition) unless I have said so in this session and named a maximum spend. By default, use the stand-in gateway (scripts/tryon-standin.mjs).
+- Never write a customer photo or any generated picture to local disk, and never log one: no data URLs, base64 or image links in logs or error messages. The only place a picture may be stored is the encrypted avatar store.
+- Never store his weight. Store only the build class worked out from it.
+- Don't commit or push unless I ask.
+- After changes, run `npm run typecheck` and `npm test`. Run `npm run build` before testing on localhost:3000.
+- Customer-facing copy is in UK English and never says a drawn body is his own body.
+- Model ids, endpoints, settings and prices live in one config module.
+- Before using any provider endpoint, read its official schema instead of guessing parameter names. For fal, that's https://fal.ai/models/<endpoint-id>/llms.txt. For FASHN, it's https://docs.fashn.ai.
+- The design is in docs/ai-engine.md. Follow it, and ask me before departing from it.

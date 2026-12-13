@@ -85,6 +85,40 @@ Order: 2, 3, 1, 4. Retailers, opening the catalogue, the deletion retention numb
 3. **Confirm the address and key header** against fal's API docs: `https://fal.run/fal-ai/fashn/tryon/v1.6` with `Authorization: Key <FAL_KEY>`. The model page shows only the JavaScript client.
 4. On staging: `TRYON_PROVIDER=fal-tryon`, `FAL_KEY`, `ALLOW_BILLABLE_IMAGES=true`, the budget, and a page built with `VITE_TRYON_ADAPTER=http` and `VITE_ALLOW_BILLABLE_IMAGES=true`. Today it works only for looks made of Praxis's library pieces. Store pieces need their photo found by id on the server first.
 
+### The first real try-on (2026-11-30, local, cap $3 in all and $1 a day set by Sami)
+
+**It failed: no picture.** One request, not retried. The photo was the AI-generated man from `home/work-960.webp` (Gemini, `CREDITS.md`), the look `date_sharper_01`, so no customer photo was sent. The piece pictures sent were crops of Praxis's library photographs.
+
+| What | Result | Evidence |
+|---|---|---|
+| Rehearsal against a stand-in fal, over HTTP with Postgres and the Premium test account | pass | Two calls, 18.3 s, $0.15 counted |
+| The address and the key header | confirmed | fal's record of the call: `fal-ai/fashn/tryon/v1.6`, status 200 |
+| The real try-on | **fail**, 504 `provider_timeout` at 40.0 s | By fal's record the first call (the jacket) waited 25.0 s before it started, ran 14.9 s and succeeded at 17:29:44.04 UTC, 1.3 s after the server gave up (17:29:42.74) |
+| The second call (the trousers) | never sent | fal's count for the model: 1 request, 1 success |
+| Spend | $0.15 counted against the cap | One picture was made, $0.075 at list price. The charge itself isn't confirmed: this key can't read fal's usage |
+
+Found:
+- **`PROVIDER_TIMEOUT_MS` (40 s) is too short for two calls in a row.** Both calls share it. At 14.9 s each they need about 30 s with no wait, and this call waited 25 s first. One run can't say how usual that wait is.
+- **The spend record was in the temp folder locally**, where a clean-up would restart the cap. `VISUALS_DIR` is now `~/.praxis/visuals` in the local `.env`. On staging it needs `VISUALS_DIR` or the volume too.
+
+### The timeout raised, and a second run (2026-11-30)
+
+fal now has its own limit of 120 s on the server (`timeoutMs` in `fal-tryon.mjs`; other providers keep 40 s). The page waits 125 s: its 45 s limit would have cut the try-on off even with the server's raised. The customer's path doesn't retry by itself. The `virtual_try_on` service contract, not on that path today, does retry once, so a paid provider connected there could pay twice.
+
+| What | Result | Evidence |
+|---|---|---|
+| `fal-tryon.test.ts` with Postgres (a throwaway one; Docker was stuck) | pass | 8 of 8, the account locks included. The new one checks the limits stay in order |
+| All unit tests, no database or Redis | 366 passed, 20 skipped | `auth` and `catalogue` can't load without `REDIS_URL`; the same two fail without this change |
+| Rehearsal with 25 s a call | pass | 51.1 s; it would have failed at 40 s |
+| The real try-on, same photo and look | **a picture**, 25.1 s | By fal's records: jacket 6.0 s wait and 9.0 s work; trousers 0.2 s wait and 6.7 s work |
+| Spend so far | $0.30 counted of $3 | Three pictures made, $0.225 at list price |
+
+**The picture has a visible fault.** The blazer, knit, collar and trousers match the look, and the pose and background are kept; the face looks the same by eye. But the jacket's lower front turned into grey flaps while its right edge stayed navy. Likely cause: the trousers step redraws the jacket's hem. Not proven, as the picture between the steps isn't kept. Shoes aren't tried on.
+
+**The size in the answer is wrong**: it says 864 x 1296, a fixed number in `fal-tryon.mjs`; the picture is 540 x 720, the size of the photo sent. Not fixed.
+
+Still open: the jacket's hem, the size, the licence of the library photographs sent to fal (`reference.ts` says to confirm it first), and how long fal and FASHN keep a photo.
+
 ## Phase 4: browser tests and this report
 
 | Run | Result | Notes |

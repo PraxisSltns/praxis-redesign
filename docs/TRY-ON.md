@@ -20,6 +20,30 @@ each step, driven by the state machine `tryOnReducer` in `src/core/tryon.ts`:
 | `cancelled` | Nothing made, photo kept | Send again, Use another photo |
 | `result` | `ready`: the picture, labelled as made from your photo. `not_connected`: plainly that no picture can be made yet. `failed` or `timed_out`: why, and what to do | Try again (retryable failures, 3 tries in all), Use another photo, Check out, Back to your looks |
 
+### A selfie instead of a full-length photo
+
+At `capture` he picks **A full-length photo** (dressed as it is) or **A selfie** (just his face). A selfie
+needs his build (slim, average, athletic, broad, heavier) and height (four bands, `src/shared/body.mjs`),
+asked at `preview`; Use this selfie stays off until both are picked, and they stay with the photo for Try
+again. The request carries `person.framing: "selfie"` and `person.body`.
+
+On the server (`server/providers/selfie-body.mjs`, then `fal-tryon.mjs`):
+
+1. Gemini Flash checks the selfie: one adult's face, clear. A selfie that fails is refused
+   (`person_not_found`, or `person_not_allowed` for a child) before any picture is paid for.
+2. Gemini's image model draws him full length from the selfie with his build and height, in a plain
+   white t-shirt and grey trousers, wearing **the look's own shoes** (fal can't put shoes on).
+3. Gemini Flash checks the drawing against the selfie: the same face, head to shoes, plain clothes,
+   natural anatomy. If it fails, one more attempt with the problems named; then `body_not_drawn`, and
+   nothing goes to fal.
+4. fal dresses the drawing in the look's top, then its trousers, exactly as for a full-length photo.
+
+The result says plainly that his face is from the selfie and his body is drawn, and to judge the
+colours more than the fit. Most it can cost: $0.427 (fal's $0.15 plus up to $0.277 at Google), held
+against the try-on budget like any try-on. Time limit: 220 s on the server, 225 s on the page. It needs
+`GEMINI_API_KEY` (billing on) as well as `FAL_KEY`, and the consent wording `tryon-server-2026-12-03` or
+later, which names fal and Google; an older consent is refused for a selfie (`consent_missing`).
+
 Checks on every photo (`src/core/images.ts`): JPEG, PNG, WebP or HEIC, under 15 MB, shorter edge
 at least 480 px, not too dark or too bright. Camera problems are named (access off, no camera,
 camera in use) with upload as the way on (`src/a/ui/Capture.tsx`).
@@ -36,7 +60,7 @@ photo is never inside the request; it travels beside it. The last request and it
 the photo, are kept in the tab (`praxis_tryon_request`) for tracing.
 
 `runTryOn` sends it through `imageServices().tryOn` (`src/core/vision.ts`), which refuses a missing
-or old consent and any billable adapter while paid image calls are off, applies a 45 s time limit,
+or old consent and any billable adapter while paid image calls are off, applies a 125 s time limit,
 honours Stop, and always resolves to a `TryOnOutcome`:
 `ready | not_connected | failed | timed_out | cancelled`, with the provider, its version, the
 duration and an error code when there is one. An answer for a different look is refused
