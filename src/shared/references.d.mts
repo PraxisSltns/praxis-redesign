@@ -7,3 +7,4 @@ export const REFERENCE_FORMALITY: Record<string, Formality>;
 export const REFERENCE_ROWS: Record<string, ReferenceRow[]>;
 export interface ReferencePiece { id: string; outfitId: string; part: string; slot: Slot; layer: "outer" | "base" | null; name: string; subcategory: string; colour: string; material: string; fit: string; silhouette: string; attrs: string[]; formality: Formality; src: string; region: Region | null }
 export function referencePiece(id: string): ReferencePiece | null;
+export function referencePiecesFor(id: string): ReferencePiece[];

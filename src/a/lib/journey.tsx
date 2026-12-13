@@ -3,7 +3,7 @@
  * keep the user where they were; captured images live in session storage.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useLocation, useNavigate, useResolvedPath, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useReducedMotion } from "motion/react";
 import { useLabStore } from "../../shared/store";
 import { useMode } from "./mode";
@@ -18,7 +18,7 @@ import { session } from "../../core/ids";
 import { withdrawConsent, type ImageCategory } from "../../core/images";
 import { PROVIDER_ADDRESS } from "./user";
 import { AUTH_MODE } from "../../core/config";
-import { ACCOUNT_LOOKS_PAGE, accountLooks, claimGuestLooks, removeAccountLook, saveAccountLook, signOutAccount } from "../../core/accountApi";
+import { ACCOUNT_LOOKS_PAGE, accountLooks, claimGuestLooks, currentAccount, removeAccountLook, saveAccountLook, signOutAccount } from "../../core/accountApi";
 import { visibleTo } from "../../core/account";
 import type { SavedLook } from "../../shared/store";
 import { syncAccountRecords } from "../../core/accountRecords";
@@ -27,12 +27,16 @@ import { syncAccountRecords } from "../../core/accountRecords";
 const SIGN_OUT_TAB_KEYS = ["praxis_lab_a_face", "praxis_lab_a_item", "praxis_dna_draft", "praxis_lab_a_removed", "praxis_tryon_photo", "praxis_tryon_request"];
 
 export function JourneyProvider({ children }: { children: ReactNode }) {
-  const base = useResolvedPath("").pathname.replace(/\/$/, "");
+  // Where the app is mounted: the address without the part its "/*" route matched. (React Router 7
+  // resolves "" inside a splat route to the whole current address, which doubled every link.)
+  const { pathname: here } = useLocation();
+  const splat = useParams()["*"] ?? "";
+  const base = (splat && here.endsWith(splat) ? here.slice(0, here.length - splat.length) : here).replace(/\/$/, "");
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const reduced = useReducedMotion() ?? false;
   const { mode, setMode } = useMode();
-  const { user, signIn: userSignIn, signOut: userSignOut, grantPremium } = useUser();
+  const { user, signIn: userSignIn, signOut: userSignOut, grantPremium, refreshPremium } = useUser();
   const labStore = useLabStore("a", user?.id);
   const { migrateToAccount, syncAccountLooks, markSynced, notePendingRemoval } = labStore;
 
@@ -105,14 +109,18 @@ export function JourneyProvider({ children }: { children: ReactNode }) {
     if (visit?.returning) track("user_returned", { daysSinceLastVisit: visit.daysSinceLastVisit, visits: visit.visits });
   }, []);
 
+  /** Counts sign-ins on this page, so a 401 to a request sent before the latest one is ignored. */
+  const signIns = useRef(0);
   const signIn = useCallback(
-    (email: string | undefined, how: { method: SignInMethod; surface: SignInSurface }, accountId?: string) => {
+    (email: string | undefined, how: { method: SignInMethod; surface: SignInSurface }, accountId?: string, premium?: boolean) => {
       const address = how.method === "email" ? email : PROVIDER_ADDRESS[how.method];
       if (!address) return;
       const anon = anonymousId();
       // A real account: this browser's guest looks go to the server once, and the account's looks from other devices come here.
       const guestLooks = accountId ? labStore.looks.filter((l) => !l.owner?.userId && visibleTo(l, undefined, anon)) : [];
-      const account = userSignIn(address, accountId);
+      // Answers to requests sent before this sign-in describe the old session: they must not end this one.
+      signIns.current += 1;
+      const account = userSignIn(address, accountId, premium);
       track("signin_completed", how);
       // Looks first; feedback only once they are safely on the account. A failed write changes nothing.
       const looks = migrateToAccount(account.id, anon);
@@ -161,7 +169,7 @@ export function JourneyProvider({ children }: { children: ReactNode }) {
         // Nothing to remove.
       }
     }
-    for (const category of ["face_colour", "wardrobe_garment", "try_on", "body_fit"] as ImageCategory[]) withdrawConsent(category);
+    for (const category of ["face_colour", "wardrobe_garment", "try_on", "body_fit", "avatar", "wardrobe_tryon"] as ImageCategory[]) withdrawConsent(category);
     if (AUTH_MODE === "magic-link") void signOutAccount();
     userSignOut();
     track("signed_out", {});
@@ -173,22 +181,28 @@ export function JourneyProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!accountId) return;
     let live = true;
+    const asked = signIns.current;
     void accountLooks().then((mine) => {
       if (!live) return;
       if (mine.ok) syncWithAccount(accountId, mine.looks);
-      else if (mine.status === 401) signOut();
+      else if (mine.status === 401 && asked === signIns.current) signOut();
+    });
+    // Premium is the server's: this device's copy follows it (granted on another device, or taken away).
+    void currentAccount().then((me) => {
+      if (live && me.ok && me.user.id === accountId) refreshPremium(me.user.premium === true);
     });
     return () => {
       live = false;
     };
-  }, [accountId, syncWithAccount, signOut]);
+  }, [accountId, syncWithAccount, signOut, refreshPremium]);
 
   /* The account's wardrobe and feedback: synced on each load and each change of screen (src/core/accountRecords.ts). */
   const { pathname: screen } = useLocation();
   useEffect(() => {
     if (!accountId) return;
+    const asked = signIns.current;
     void syncAccountRecords(accountId, anonymousId()).then((r) => {
-      if (r === "signed_out") signOut();
+      if (r === "signed_out" && asked === signIns.current) signOut();
     });
   }, [accountId, screen, signOut]);
   const { pathname } = useLocation();

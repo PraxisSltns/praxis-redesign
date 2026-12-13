@@ -127,6 +127,8 @@ export interface ProductRef {
   purchase?: PurchaseRoute;
   /** Only when the retailer supplies it, such as "2 to 4 days". */
   deliveryEstimate?: string;
+  /** Checked and cut out for See it on me (server/engine/garments.mjs). Missing or false: not offered for try-on. */
+  tryOnReady?: boolean;
 }
 
 export type RetailProduct = ProductRef;

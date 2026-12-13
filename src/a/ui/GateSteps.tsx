@@ -292,7 +292,8 @@ function expiry(v: string): string {
 }
 
 interface PremiumProps {
-  onPaid: () => void;
+  /** Resolves false when Premium couldn't be given (a real account's server refused or couldn't be reached). */
+  onPaid: () => Promise<boolean>;
 }
 
 /** The parts of the Premium step that must always be visible: what it includes, the price, Apple Pay. */
@@ -385,11 +386,19 @@ export function PremiumCard({ busy, onPay }: { busy: "apple" | "card" | null; on
 /** Owns the paying state for both routes so the header and the card share it. */
 export function usePremiumPayment({ onPaid }: PremiumProps) {
   const [busy, setBusy] = useState<"apple" | "card" | null>(null);
+  const [failed, setFailed] = useState(false);
   const pay = (route: "apple" | "card") => {
     if (busy) return false;
     setBusy(route);
-    window.setTimeout(onPaid, PAY_MS);
+    setFailed(false);
+    window.setTimeout(() => {
+      void onPaid().then((ok) => {
+        if (ok) return;
+        setBusy(null);
+        setFailed(true);
+      });
+    }, PAY_MS);
     return true;
   };
-  return { busy, applePay: () => pay("apple"), cardPay: () => pay("card") };
+  return { busy, failed, applePay: () => pay("apple"), cardPay: () => pay("card") };
 }

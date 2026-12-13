@@ -124,3 +124,17 @@ export function referencePiece(id) {
   const area = region === null ? null : REFERENCE_REGION[region ?? (slot === "extras" ? "neck" : slot)];
   return { id, outfitId: m[1], part, slot, layer, name, subcategory, colour, material, fit, silhouette, attrs, formality: REFERENCE_FORMALITY[subcategory] ?? 3, src: `/images/${m[1]}.jpg`, region: area ?? null };
 }
+
+/**
+ * The library pieces a look's piece stands for. A reference id is itself. A sample piece of the same look
+ * (<outfit>_<slot>, as the sample styling gives while no store catalogue is connected) stands for every
+ * piece of that slot in the look's own library photograph: its top is the jacket and the shirt under it.
+ * Anything else stands for nothing. Only ids are read: the photographs are the server's own.
+ */
+export function referencePiecesFor(id) {
+  const own = referencePiece(id);
+  if (own) return [own];
+  const m = /^([a-z]+_(?:safest|sharper|relaxed)_\d+)_(top|bottom|shoes|extras)$/.exec(String(id ?? ""));
+  if (!m) return [];
+  return (REFERENCE_ROWS[m[1]] ?? []).filter((r) => r[1] === m[2]).map((r) => referencePiece(`ref_${m[1]}_${r[0]}`)).filter(Boolean);
+}

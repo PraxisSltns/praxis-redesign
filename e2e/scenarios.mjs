@@ -116,9 +116,19 @@ const wanted = (id) => (!ONLY || ONLY.has(id)) && (!ONLY_SUITES || ONLY_SUITES.h
  * in the report, never counted as passed.
  */
 const REAL_SIGN_IN = process.env.REAL_SIGN_IN === "1";
+/**
+ * A real signed-in Premium account on that site, from `npm run e2e:account` (server/auth/test-account.mjs):
+ * with it, the scenarios that start as a Premium customer run as that account instead of being skipped.
+ * Those that need the preview's own sign-in buttons still are.
+ */
+const TEST_ACCOUNT =
+  REAL_SIGN_IN && process.env.E2E_SESSION && process.env.E2E_ACCOUNT_ID
+    ? { session: process.env.E2E_SESSION, id: process.env.E2E_ACCOUNT_ID, email: process.env.E2E_ACCOUNT_EMAIL || "e2e-premium@praxis-test.example" }
+    : null;
 const skipped = [];
-const skipForSignIn = (id, title, device, needsPreview) => {
+const skipForSignIn = (id, title, device, needsPreview, { premiumOnly = false } = {}) => {
   if (!REAL_SIGN_IN || !needsPreview) return false;
+  if (premiumOnly && TEST_ACCOUNT) return false;
   skipped.push({ id, title, device: typeof device === "string" ? device : String(device), suite: suiteOf(id), reason: "needs the preview sign-in" });
   return true;
 };
@@ -126,11 +136,37 @@ const skipForSignIn = (id, title, device, needsPreview) => {
 /** A signed-in Premium customer from the first page, for scenarios that start inside Style DNA or try-on. */
 const PREMIUM_USER = { id: "user_e2e", name: "Sam", email: "sam@example.com", premium: true };
 
+/** Signs a browser context in as TEST_ACCOUNT: its session cookie, and this device's record of the account. */
+async function signInTestAccount(ctx) {
+  const { hostname, protocol } = new URL(BASE);
+  await ctx.addCookies([{ name: "praxis_session", value: TEST_ACCOUNT.session, domain: hostname, path: "/", httpOnly: true, sameSite: "Lax", secure: protocol === "https:" }]);
+  await ctx.addInitScript((u) => {
+    if (localStorage.getItem("praxis_e2e_seeded")) return;
+    localStorage.setItem("praxis_e2e_seeded", "1");
+    localStorage.setItem("praxis_lab_a_user", JSON.stringify(u));
+  }, { id: TEST_ACCOUNT.id, name: "E2e-premium", email: TEST_ACCOUNT.email, premium: true, server: true });
+}
+
+/**
+ * React Router 7 changes the address first and draws the new screen a moment later (it renders route
+ * changes as a transition), so a check made the instant the address changes can still see the last
+ * screen. waitForURL here also waits until the page has drawn after the change.
+ */
+function settles(page) {
+  const waitForURL = page.waitForURL.bind(page);
+  page.waitForURL = async (...args) => {
+    await waitForURL(...args);
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 50))));
+  };
+  return page;
+}
+
 async function scenario(id, title, device, fn, { sim, ip, locale, missingFiles, premium, previewSignIn, viewport, reducedMotion, contextOptions, seed } = {}) {
   if (!wanted(id)) return;
-  if (skipForSignIn(id, title, device, premium || previewSignIn)) return;
+  if (skipForSignIn(id, title, device, premium || previewSignIn, { premiumOnly: !previewSignIn })) return;
   const ctx = await browser.newContext({ ...(viewport ?? (device === "phone" ? PHONE : DESKTOP)), reducedMotion: reducedMotion ?? "no-preference", ...(locale ? { locale } : {}), ...(contextOptions ?? {}) });
-  if (premium)
+  if (premium && TEST_ACCOUNT) await signInTestAccount(ctx);
+  else if (premium)
     await ctx.addInitScript((u) => {
       if (localStorage.getItem("praxis_e2e_seeded")) return;
       localStorage.setItem("praxis_e2e_seeded", "1");
@@ -147,7 +183,7 @@ async function scenario(id, title, device, fn, { sim, ip, locale, missingFiles, 
       localStorage.setItem("praxis_e2e_fixture", "1");
       for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v));
     }, seed);
-  const page = await ctx.newPage();
+  const page = settles(await ctx.newPage());
   current = { id, title, device, suite: suiteOf(id), checks: [], errors: [], status: "passed" };
   page.on("pageerror", (e) => current.errors.push(e.message));
   page.on("console", (m) => {
@@ -382,9 +418,9 @@ for (const device of ["desktop", "phone"]) {
       check(/I found 2 looks this time/.test(await body(p)), "says only two looks came back");
       check((await history(p))[0].response.status === "partial", "the answer is marked partial");
       await button(p, /Next look|Previous look/).click().catch(() => {});
-      await button(p, /Check out/).click();
+      await button(p, /^See the pieces/).click();
       await p.waitForTimeout(500);
-      check(/Check out/.test(await body(p)), "Check out still opens");
+      check((await p.getByRole("dialog", { name: "The pieces" }).count()) === 1, "The pieces still open");
       await shot("partial");
     },
     { sim: "partial" },
@@ -399,12 +435,11 @@ for (const device of ["desktop", "phone"]) {
       check(/Sold out/.test(await body(p)), "the piece says Sold out");
       const sold = p.locator(".a-piece", { hasText: "Sold out" }).first();
       check((await sold.getByRole("checkbox").count()) === 0, "a sold-out piece cannot be ticked");
-      await button(p, /Check out/).click();
+      await button(p, /^See the pieces/).click();
       await p.waitForTimeout(600);
       const t = await body(p);
       check(!/Order placed|Purchase \$/.test(t), "no fake order or Purchase button");
-      const buy = p.getByRole("button", { name: /Buying isn/ }).filter({ visible: true }).first();
-      check((await buy.count()) && (await buy.isDisabled()), "the buy button is disabled");
+      check(!/Buying isn/.test(t), "no disabled buy button");
       check((await p.getByRole("link", { name: /Buy at/ }).count()) === 0, "no link out to a retailer");
       await shot("checkout");
     },
@@ -447,7 +482,7 @@ await scenario("P2C", "A full journey with try-on makes no call to an AI, image 
   const calls = [];
   p.on("request", (r) => {
     const u = new URL(r.url());
-    if ((u.pathname.startsWith("/api/ai/") || (u.pathname === "/api/ai" && r.method() !== "GET")) || u.pathname.startsWith("/api/tryon") || !["127.0.0.1", "localhost", "fonts.googleapis.com", "fonts.gstatic.com"].includes(u.hostname)) calls.push(r.method() + " " + u.host + u.pathname);
+    if ((u.pathname.startsWith("/api/ai/") || (u.pathname === "/api/ai" && r.method() !== "GET")) || u.pathname.startsWith("/api/jobs") || !["127.0.0.1", "localhost", "fonts.googleapis.com", "fonts.gstatic.com"].includes(u.hostname)) calls.push(r.method() + " " + u.host + u.pathname);
   });
   await toResults(p, A);
   await p.goto(p.url().replace("moment/results", "moment/tryon"));
@@ -944,7 +979,7 @@ for (const device of ["desktop", "phone"]) {
     }
     await toResults(p, A);
     await run("results");
-    await button(p, /Check out/).click();
+    await button(p, /^See the pieces/).click();
     await p.waitForTimeout(600);
     await run("check-out");
   });
@@ -1111,7 +1146,7 @@ for (const device of ["desktop", "phone"]) {
     await p.goto(`${BASE}/dna/face?mode=light`);
     await p.waitForTimeout(800);
     check(new URL(p.url()).pathname === "/" && new URL(p.url()).searchParams.get("gate") === "dna", "Style DNA by address leads to its introduction");
-  }, { premium: true });
+  }, { premium: true, previewSignIn: true });
 
   await scenario("ISO3", "Email sign in needs a real address", device, async (p) => {
     await p.goto(`${BASE}/?mode=light`);
@@ -1189,7 +1224,7 @@ for (const device of ["desktop", "phone"]) {
     await p.waitForTimeout(600);
     await p.goto(p.url().replace(/([?&])done=saved&?/, "$1"));
     await p.waitForTimeout(1000);
-    const save = p.getByRole("button", { name: /^Save$/ }).filter({ visible: true });
+    const save = p.getByRole("button", { name: /^Save this look$/ }).filter({ visible: true });
     if (await save.count()) await save.first().click({ force: true });
     await p.waitForTimeout(600);
     check(((await lab(p)).looks ?? []).length === 1, "one copy");
@@ -1450,19 +1485,20 @@ await scenario(
 );
 
 /* A real camera, faked by Chromium: the photo is taken from the live preview. */
-if (wanted("TRY7") && !skipForSignIn("TRY7", "The camera opens, shows a live preview, and the photo taken goes to the preview", "phone", true)) {
+if (wanted("TRY7") && !skipForSignIn("TRY7", "The camera opens, shows a live preview, and the photo taken goes to the preview", "phone", true, { premiumOnly: true })) {
   const camBrowser = await chromium.launch({
     ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
     args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
   });
   const ctx = await camBrowser.newContext({ ...PHONE, permissions: ["camera"] });
-  await ctx.addInitScript((u) => {
+  if (TEST_ACCOUNT) await signInTestAccount(ctx);
+  else await ctx.addInitScript((u) => {
     if (localStorage.getItem("praxis_e2e_seeded")) return;
     localStorage.setItem("praxis_e2e_seeded", "1");
     localStorage.setItem("praxis_lab_a_user", JSON.stringify(u));
     localStorage.setItem("praxis_lab_a_premium", JSON.stringify({ [u.id]: true }));
   }, PREMIUM_USER);
-  const p = await ctx.newPage();
+  const p = settles(await ctx.newPage());
   current = { id: "TRY7", title: "The camera opens, shows a live preview, and the photo taken goes to the preview (Chromium's fake camera, not a physical one)", device: "phone", suite: 4, checks: [], errors: [], status: "passed" };
   p.on("pageerror", (e) => current.errors.push(e.message));
   try {

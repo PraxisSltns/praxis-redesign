@@ -14,7 +14,7 @@
 import { TRYON_ADAPTER } from "./config";
 import { readJson, session, local, writeJson } from "./ids";
 
-export type ImageCategory = "face_colour" | "body_fit" | "wardrobe_garment" | "try_on";
+export type ImageCategory = "face_colour" | "body_fit" | "wardrobe_garment" | "try_on" | "avatar" | "wardrobe_tryon";
 
 export interface ImagePolicy {
   category: ImageCategory;
@@ -26,7 +26,7 @@ export interface ImagePolicy {
   processing: "none" | "on_device" | "server";
   leavesDevice: boolean;
   /** Where it is kept and for how long. */
-  retention: { where: "this_tab" | "this_device" | "server"; maxDays?: number };
+  retention: { where: "this_tab" | "this_device" | "server" | "account"; maxDays?: number };
   /** How the customer deletes it. */
   deletion: string;
   /** Changes when the wording above changes, so consent given to old wording is asked again. */
@@ -51,13 +51,13 @@ const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "ima
  */
 const TRY_ON_ON_DEVICE: ImagePolicy = {
   category: "try_on",
-  why: "A photo of you, standing, from the knees up, is what I’ll use to show a look on you.",
+  why: "A photo of you, standing, from the knees up, is what I’ll use to show a look on you. A selfie works too: then I draw you full length, with the build and height you tell me.",
   use: "Try-on isn’t switched on yet, so I don’t make a picture from it. I check it, show it back to you, and keep it ready for when try-on opens.",
   processing: "none",
   leavesDevice: false,
   retention: { where: "this_tab" },
   deletion: "It’s deleted when you close this tab, straight away with Retake, or from Your data on this device.",
-  consentVersion: "tryon-device-2026-10-11",
+  consentVersion: "tryon-device-2026-12-03",
   accepts: PHOTO_TYPES,
   maxBytes: 15 * 1024 * 1024,
   minEdge: 480,
@@ -71,13 +71,62 @@ const TRY_ON_ON_DEVICE: ImagePolicy = {
  */
 const TRY_ON_SERVER: ImagePolicy = {
   ...TRY_ON_ON_DEVICE,
-  use: "I send it, with the look you chose, to make one picture of you wearing it. It isn’t used for anything else.",
+  use: "I send it, with the look you chose, to make one picture of you wearing it. With a selfie, your body is drawn first from your face and the build and height you give, and the look is put on that. It isn’t used for anything else.",
   processing: "server",
   leavesDevice: true,
   retention: { where: "server", maxDays: 1 },
   deletion: "The copy sent is deleted once the picture is made, within a day at most. The copy in this tab goes when you close it, with Retake, or from Your data on this device.",
-  consentVersion: "tryon-server-2026-10-11",
-  leaves: "It is sent to Praxis, and from there to the try-on service that makes the picture.",
+  // A selfie needs this version or later (SELFIE_CONSENT in server/engine/routes.mjs): it names Google.
+  consentVersion: "tryon-server-2026-12-03",
+  leaves: "It is sent to Praxis, and from there to the try-on service that makes the picture (fal.ai, running FASHN). A selfie also goes to Google’s Gemini, which draws your body from it.",
+};
+
+/**
+ * The avatar: his photo is sent once to draw full-length pictures from, he picks one, and that one is
+ * kept in his account. A new wording, so a new consent version: it names every service that sees the
+ * photo. The final wording needs legal review before this goes live, and the account store it describes
+ * must be live first (docs/ai-engine-gap.md, Part 4).
+ */
+export const AVATAR_CONSENT = "avatar-2026-12-12";
+const AVATAR: ImagePolicy = {
+  category: "avatar",
+  why: "A selfie, with your height, weight and build, is what I draw your avatar from: a full-length picture I can dress in any look.",
+  use: "I check the selfie here on your device first. Then I send it to draw a few full-length pictures with your face, and you pick the one that looks right. Your weight is used once, to work out your build, and isn’t kept.",
+  processing: "server",
+  leavesDevice: true,
+  retention: { where: "account" },
+  deletion: "The avatar you pick stays there until you delete it. The selfie and the drawings you don’t pick are deleted within a day.",
+  consentVersion: AVATAR_CONSENT,
+  accepts: PHOTO_TYPES,
+  maxBytes: 30 * 1024 * 1024,
+  minEdge: 480,
+  status: "collecting",
+  adapter: "avatar",
+  leaves:
+    "It is sent to Praxis, and from there to the services that work on it: fal.ai, which draws the pictures; FASHN, which dresses them; and Google’s Gemini, which checks the photo and the pictures. The face in each picture is compared with your selfie on Praxis’s own servers.",
+};
+
+/**
+ * One of his wardrobe pieces, made ready to try on: its photo is checked and cut out on Praxis's servers
+ * (server/engine/garments.mjs), and the cut-out is kept, encrypted, with the piece in his account. His
+ * photo itself isn't kept there. Its own wording and consent, apart from the on-device wardrobe photo.
+ */
+export const WARDROBE_TRYON_CONSENT = "wardrobe-server-2026-12-11";
+const WARDROBE_TRYON: ImagePolicy = {
+  category: "wardrobe_tryon",
+  why: "To show this piece in See it on me, I need to check its photo and cut it out of its background.",
+  use: "I check that the photo shows one whole piece, in focus, and what kind of piece it is. If it does, I cut the piece out of its background so it can be put on your avatar. If it doesn’t, I tell you why, and you can try another photo.",
+  processing: "server",
+  leavesDevice: true,
+  retention: { where: "account" },
+  deletion: "The cut-out stays with the piece until you remove the piece or delete your account. The photo you sent is deleted once it’s checked.",
+  consentVersion: WARDROBE_TRYON_CONSENT,
+  accepts: PHOTO_TYPES,
+  maxBytes: 15 * 1024 * 1024,
+  minEdge: 240,
+  status: "collecting",
+  adapter: "garment-tryon",
+  leaves: "It is sent to Praxis, and from there to Google’s Gemini, which checks the photo, and to FASHN, which cuts the piece out.",
 };
 
 export const IMAGE_POLICIES: Record<ImageCategory, ImagePolicy> = {
@@ -127,6 +176,8 @@ export const IMAGE_POLICIES: Record<ImageCategory, ImagePolicy> = {
     adapter: "garment-recognition",
   },
   try_on: TRYON_ADAPTER === "http" ? TRY_ON_SERVER : TRY_ON_ON_DEVICE,
+  avatar: AVATAR,
+  wardrobe_tryon: WARDROBE_TRYON,
 };
 
 /** The plain facts the customer reads before giving a photo, from the policy itself. */
@@ -141,7 +192,9 @@ export function disclosure(category: ImageCategory): { why: string; use: string;
         ? "Kept in this browser tab only."
         : p.retention.where === "this_device"
           ? "Kept on this device."
-          : `Kept on Praxis servers${p.retention.maxDays ? ` for up to ${p.retention.maxDays === 1 ? "a day" : `${p.retention.maxDays} days`}` : ""}.`,
+          : p.retention.where === "account"
+            ? "Kept in your Praxis account."
+            : `Kept on Praxis servers${p.retention.maxDays ? ` for up to ${p.retention.maxDays === 1 ? "a day" : `${p.retention.maxDays} days`}` : ""}.`,
     deletion: p.deletion,
   };
 }
@@ -220,6 +273,10 @@ export const IMAGE_KEYS: Record<ImageCategory, string | null> = {
   body_fit: null,
   wardrobe_garment: "praxis_lab_a_item",
   try_on: "praxis_tryon_photo",
+  // The selfie is held in memory on the avatar page only; this is the avatar he picked (a job and a number, no picture).
+  avatar: "praxis_avatar_choice",
+  // The photo it checks is the wardrobe photo in this tab (wardrobe_garment); the cut-out is in his account.
+  wardrobe_tryon: null,
 };
 
 /** Deletes every stored photo of this kind. Wardrobe entries keep their name; only the photo goes. */

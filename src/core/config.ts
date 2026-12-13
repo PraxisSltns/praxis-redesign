@@ -45,6 +45,13 @@ export const HAS_BACKEND: boolean = env("VITE_BACKEND") !== "none" || API_BASE_U
  */
 export const AUTH_MODE: "preview" | "magic-link" = env("VITE_AUTH") === "magic-link" ? "magic-link" : "preview";
 
+/**
+ * OPEN_ACCESS (VITE_OPEN_ACCESS=true): try-on and Style DNA open to every visitor, with no sign-in and no
+ * Premium step, for testing with people who have no account. The server's own switch is
+ * TRYON_OPEN_ACCESS (server/engine/routes.mjs); the engine's caps still limit the money.
+ */
+export const OPEN_ACCESS: boolean = env("VITE_OPEN_ACCESS") === "true";
+
 /** Which recommendation adapter answers styling requests. Only "mock" exists today; service.ts falls back to it. */
 export const RECOMMENDATION_ADAPTER: string = env("VITE_RECOMMENDATION_ADAPTER") ?? "mock";
 
@@ -55,12 +62,23 @@ export const RECOMMENDATION_ADAPTER: string = env("VITE_RECOMMENDATION_ADAPTER")
 export const ALLOW_BILLABLE_IMAGES: boolean = env("VITE_ALLOW_BILLABLE_IMAGES") === "true";
 
 /**
- * Which try-on adapter makes the picture. "mock" (the default) makes none and says so. "http" sends the
- * photo and the look to this app's own server (POST /api/tryon), which hands it to the provider set up
- * there; provider keys live only on the server. The http adapter is billable, so it also needs
- * VITE_ALLOW_BILLABLE_IMAGES=true, and the server needs its own switch (see server/tryon.mjs).
+ * Which try-on adapter makes the picture. "mock" (the default) makes none and says so. "http" starts a job
+ * on this app's own server (POST /api/jobs, server/engine/routes.mjs) and follows it; provider keys live
+ * only on the server. The http adapter is billable, so it also needs VITE_ALLOW_BILLABLE_IMAGES=true, and
+ * the server has its own switches (AI_ENGINE, ALLOW_BILLABLE_IMAGES).
  */
 export const TRYON_ADAPTER: "mock" | "http" = env("VITE_TRYON_ADAPTER") === "http" ? "http" : "mock";
+
+/**
+ * Whether pieces can be bought through Praxis. Off unless the build sets VITE_BUYING_OPEN=true. While it
+ * is off no screen offers Check out: Save leads on the results and the pieces can only be looked at.
+ */
+export const BUYING_OPEN: boolean = buyingOpen(env("VITE_BUYING_OPEN"));
+
+/** Only an explicit "true" opens buying; anything else, or nothing, keeps it closed. */
+export function buyingOpen(value: string | undefined): boolean {
+  return value === "true";
+}
 
 /** The one subscription. Style DNA is the experience; Premium is the subscription it belongs to. */
 export const PREMIUM = {

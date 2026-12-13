@@ -7,8 +7,8 @@ import { guardBillable, imageServices, freeColourAnalysis, mockColourAnalysis, t
 import { ANON, FIXED_NOW, memoryStorage } from "./helpers";
 
 describe("photo policies", () => {
-  it("covers all four kinds, each with its own consent, retention and deletion", () => {
-    expect(Object.keys(IMAGE_POLICIES).sort()).toEqual(["body_fit", "face_colour", "try_on", "wardrobe_garment"]);
+  it("covers all six kinds, each with its own consent, retention and deletion", () => {
+    expect(Object.keys(IMAGE_POLICIES).sort()).toEqual(["avatar", "body_fit", "face_colour", "try_on", "wardrobe_garment", "wardrobe_tryon"]);
     for (const p of Object.values(IMAGE_POLICIES)) {
       expect(p.why && p.use && p.deletion && p.consentVersion && p.adapter).toBeTruthy();
     }

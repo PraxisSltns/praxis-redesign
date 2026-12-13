@@ -5,13 +5,13 @@ export default async function (H) {
   const { BASE, scenario, check, body, button, events, lab, toResults, A } = H;
 
   for (const device of ["desktop", "phone"]) {
-    await scenario("P3-8a", "Check out: sizes, stock said plainly, the total in dollars, and no fake purchase", device, async (p, shot) => {
+    await scenario("P3-8a", "See the pieces: sizes, stock said plainly, the total in dollars, and no fake purchase", device, async (p, shot) => {
       const popups = [];
       p.on("popup", (w) => popups.push(w.url()));
       await toResults(p, A);
-      await button(p, /^Check out/).click();
+      await button(p, /^See the pieces/).click();
       await p.waitForTimeout(600);
-      const sheet = p.getByRole("dialog", { name: "Check out" });
+      const sheet = p.getByRole("dialog", { name: "The pieces" });
       const items = sheet.getByRole("listitem");
       const n = await items.count();
       const prices = await items.locator(".a-mono").allInnerTexts();
@@ -26,10 +26,9 @@ export default async function (H) {
       check(named(await events(p), "size_selected").some((e) => e.properties.size === label), "the size is recorded");
       const t = await sheet.innerText();
       check(/Stock not confirmed/.test(t) && /Prices are examples/.test(t), "stock and prices are said to be unconfirmed examples");
-      const buy = sheet.getByRole("button", { name: /Buying isn’t open yet/ });
-      check((await buy.count()) === 1 && (await buy.isDisabled()) && /example pieces, so they can’t be bought yet/.test(t), "buying is off, and says why");
+      check(!/Buying isn’t open yet/.test(await body(p)) && /Example pieces from my sample collection/.test(t), "no dead buy button; it says where the pieces come from");
       check((await sheet.getByRole("button", { name: /^Purchase|^Buy at|^Pay/ }).count()) === 0 && popups.length === 0, "no purchase or retailer link is offered");
-      check(named(await events(p), "checkout_initiated").some((e) => e.properties.total === total && e.properties.priceStatus === "example"), "Check out is recorded with its total and that prices are examples");
+      check(named(await events(p), "pieces_viewed").some((e) => e.properties.total === total && e.properties.priceStatus === "example"), "opening it is recorded with its total and that prices are examples");
       check(!/Order placed|Thank you for your order|Purchase complete/i.test(await body(p)), "no order is ever said to be placed");
       await shot("checkout");
     });
@@ -50,9 +49,9 @@ export default async function (H) {
     const id = (await lab(p)).looks[0].id;
     await p.goto(`${BASE}/looks/${id}?mode=light`);
     await p.waitForTimeout(800);
-    await button(p, /^Check out/).click();
+    await button(p, /^See the pieces/).click();
     await p.waitForTimeout(600);
-    const sheet = p.getByRole("dialog", { name: "Check out" });
+    const sheet = p.getByRole("dialog", { name: "The pieces" });
     const buy = sheet.getByRole("button", { name: /^Buy at/ });
     check((await buy.count()) === 1 && (await buy.isDisabled()), "Buy at the retailer waits for a size");
     await sheet.getByRole("button", { name: "M", exact: true }).click();
@@ -81,8 +80,8 @@ export default async function (H) {
     const id = (await lab(p)).looks[0].id;
     await p.goto(`${BASE}/looks/${id}?mode=light`);
     await p.waitForTimeout(800);
-    await button(p, /^Check out/).click();
+    await button(p, /^See the pieces/).click();
     await p.waitForTimeout(600);
-    check((await p.getByRole("dialog", { name: "Check out" }).getByRole("button", { name: /^Buy at/ }).count()) === 0, "no Buy button for a link that is not https");
+    check((await p.getByRole("dialog", { name: "The pieces" }).getByRole("button", { name: /^Buy at/ }).count()) === 0, "no Buy button for a link that is not https");
   });
 }

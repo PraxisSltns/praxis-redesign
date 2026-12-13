@@ -29,7 +29,7 @@ export default async function (H) {
       await shot("third-look");
     });
 
-    await scenario("P3-3b", "Unticking pieces lowers the total by their price, and Check out shows the same total", device, async (p) => {
+    await scenario("P3-3b", "Unticking pieces lowers the total by their price, and the sheet shows the same total", device, async (p) => {
       await toResults(p, A);
       const total = async () => dollars(await p.locator(".a-total .a-mono").filter({ visible: true }).first().innerText());
       const before = await total();
@@ -38,10 +38,10 @@ export default async function (H) {
       await picks.first().click();
       await p.waitForTimeout(300);
       check((await total()) === before - first, `total ${before} less ${first} is ${await total()}`);
-      await button(p, /^Check out/).click();
+      await button(p, /^See the pieces/).click();
       await p.waitForTimeout(600);
-      const sheet = p.getByRole("dialog", { name: "Check out" });
-      check(dollars(await sheet.locator(".a-mono.text-\\[17px\\]").innerText()) === before - first, "Check out shows the same total");
+      const sheet = p.getByRole("dialog", { name: "The pieces" });
+      check(dollars(await sheet.locator(".a-mono.text-\\[17px\\]").innerText()) === before - first, "the sheet shows the same total");
       check((await sheet.getByRole("listitem").count()) === (await picks.count()) - 1, "and lists only the pieces still chosen");
       await p.keyboard.press("Escape");
       await p.waitForTimeout(400);
@@ -50,7 +50,7 @@ export default async function (H) {
         await picks.nth(i).click();
         await p.waitForTimeout(150);
       }
-      check(await p.getByRole("button", { name: /^Check out/ }).filter({ visible: true }).first().isDisabled(), "with nothing chosen, Check out is off");
+      check(await p.getByRole("button", { name: /^See the pieces/ }).filter({ visible: true }).first().isDisabled(), "with nothing chosen, See the pieces is off");
       check(/Select at least one piece to continue/.test(await body(p)), "and says why");
     });
 

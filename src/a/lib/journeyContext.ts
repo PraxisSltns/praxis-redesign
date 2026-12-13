@@ -134,10 +134,11 @@ export interface JourneyContextValue {
   setMode: (m: ModeId) => void;
   user: LabUser | null;
   /** Signs in (a preview) and moves this device's guest looks and feedback onto the account. */
-  /** `accountId`: the server's account, after a real sign-in by email link (AUTH_MODE "magic-link"). */
-  signIn: (email: string | undefined, how: { method: SignInMethod; surface: SignInSurface }, accountId?: string) => void;
+  /** `accountId`: the server's account, after a real sign-in by email link (AUTH_MODE "magic-link"), and `premium` its Premium there. */
+  signIn: (email: string | undefined, how: { method: SignInMethod; surface: SignInSurface }, accountId?: string, premium?: boolean) => void;
   signOut: () => void;
-  grantPremium: () => void;
+  /** Premium for the signed-in account; false if a real account's server refused it. */
+  grantPremium: () => Promise<boolean>;
   /** The gate open on this page, from ?gate=. */
   gate: GateKind | null;
   /** True when the action still needs its introduction, sign-in or Premium. */

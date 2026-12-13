@@ -1,5 +1,6 @@
 /**
- * Check out: the pieces ticked on the page, each with its size and what the retailer says about
+ * The pieces of a look. While buying is closed (BUYING_OPEN) it is there to look at: no buy button that
+ * can't be pressed, and one line on where the pieces come from. Once it opens it is Check out: the pieces ticked on the page, each with its size and what the retailer says about
  * stock, then the way to buy. It only offers to buy where a real route exists (the retailer's site
  * or an affiliate link); the sample pieces have none, so the sheet says so instead of pretending to
  * take an order. Styling references never enter it: they aren't for sale here. Stock reads "not confirmed" unless a retailer feed confirms it, and delivery is
@@ -7,6 +8,7 @@
  */
 import { ExternalLink } from "lucide-react";
 import { track } from "../../core/analytics";
+import { BUYING_OPEN } from "../../core/config";
 import { stockFor } from "../../core/retail";
 import type { Look, Piece } from "../../shared/catalog";
 import { money } from "../lib/looks";
@@ -19,6 +21,7 @@ interface PiecesSheetProps {
   open: boolean;
   onClose: () => void;
   selection: PieceSelection;
+  buyingOpen?: boolean;
 }
 
 type Link = { url: string; route: "retailer_site" | "affiliate" };
@@ -36,7 +39,16 @@ function stockLine(p: Piece, size: string | undefined): string {
   return "Stock not confirmed";
 }
 
-export function PiecesSheet({ look, open, onClose, selection }: PiecesSheetProps) {
+/** Where the pieces come from, in one line: the stores that list them, or the sample set. */
+export function sourceLine(pieces: Piece[]): string {
+  const listed = pieces.filter((p) => (p.priceStatus ?? "example") !== "example");
+  const stores = [...new Set(listed.map((p) => p.vendor))];
+  if (stores.length === 0) return "Example pieces from my sample collection.";
+  const names = stores.length === 1 ? stores[0] : `${stores.slice(0, -1).join(", ")} and ${stores[stores.length - 1]}`;
+  return listed.length === pieces.length ? `These pieces come from ${names}.` : `These pieces come from ${names}, with examples from my sample collection.`;
+}
+
+export function PiecesSheet({ look, open, onClose, selection, buyingOpen = BUYING_OPEN }: PiecesSheetProps) {
   const chosen = selection.chosen;
   const count = chosen.length;
   const buyable = chosen.filter((p) => linkOf(p));
@@ -62,7 +74,7 @@ export function PiecesSheet({ look, open, onClose, selection }: PiecesSheetProps
     <Sheet
       open={open}
       onClose={onClose}
-      label="Check out"
+      label={buyingOpen ? "Check out" : "The pieces"}
       footer={
         <div className="flex flex-col gap-3">
           <div className="grid grid-cols-[1fr_auto] items-baseline">
@@ -71,7 +83,8 @@ export function PiecesSheet({ look, open, onClose, selection }: PiecesSheetProps
             </span>
             <span className="a-mono text-[17px]">{money(selection.total)}</span>
           </div>
-          {buyable.length === 0 ? (
+          {!buyingOpen && count > 0 ? <p className="text-[13px] leading-5 text-[var(--muted)]">{sourceLine(chosen)}</p> : null}
+          {buyingOpen && buyable.length === 0 ? (
             <>
               <PrimaryButton disabled aria-describedby="a-buy-reason" className="w-full justify-center">
                 Buying isn’t open yet

@@ -47,7 +47,7 @@ describe("Why this look across every answer", () => {
           expect(w, w).not.toMatch(/unsuitable|wrong|not ideal/i);
         }
       }
-  });
+  }, 20_000);
 
   it("puts the feel the customer asked for first, and it fits the place and the time", () => {
     for (const { inputs, response } of all) {

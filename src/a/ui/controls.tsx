@@ -1,7 +1,7 @@
 /** Primitives built to the Hairline rules: 44 px controls, text centred by the box, label and hint on one baseline. */
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { PREMIUM, premiumPrice } from "../../core/config";
+import { OPEN_ACCESS, PREMIUM, premiumPrice } from "../../core/config";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement>;
 
@@ -35,7 +35,7 @@ export function LinkButton({ to, variant = "secondary", className = "", children
 
 /** The Premium marker inside a gated control. Gone once the user has Premium. With `price`, it says what Premium costs up front. */
 export function PremiumMark({ show, price = false }: { show: boolean; price?: boolean }) {
-  return show ? <span className="hint">{price ? `${PREMIUM.name}, ${premiumPrice()}` : PREMIUM.name}</span> : null;
+  return show && !OPEN_ACCESS ? <span className="hint">{price ? `${PREMIUM.name}, ${premiumPrice()}` : PREMIUM.name}</span> : null;
 }
 
 interface FieldProps {

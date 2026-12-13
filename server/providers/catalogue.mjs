@@ -83,6 +83,8 @@ export function toProduct(row, at) {
     ...(sizes.length ? { availableSizes: sizes, sizeAvailability: Object.fromEntries(sizes.map((s) => [s, "in_stock"])) } : {}),
     ...(url ? { productUrl: url, purchase: { kind: "retailer_site", url } } : {}),
     imageUrl: cutoutPath(row.cutout_url),
+    // Checked and cut out for try-on (server/engine/garments.mjs); a piece that failed is still offered to buy.
+    tryOnReady: row.tryon_ready === true,
     lastUpdatedAt: at,
     title: row.title,
     attributes: {

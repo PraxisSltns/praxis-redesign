@@ -12,6 +12,7 @@
     "dev:api": "node --env-file-if-exists=.env server/index.mjs",
     "test": "vitest run",
     "e2e": "node e2e/scenarios.mjs",
+    "e2e:account": "node --env-file-if-exists=.env server/auth/test-account.mjs",
     "photos:check": "vitest run src/config",
     "dev:up": "docker compose up -d --wait --build",
     "dev:down": "docker compose down",
@@ -35,9 +36,9 @@
     "pg": "^8.23.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.30.1",
+    "react-router-dom": "^7.18.6",
     "redis": "^5.12.1",
-    "sharp": "^0.34.5"
+    "sharp": "^0.35.5"
   },
   "devDependencies": {
     "@types/node": "^22.16.5",

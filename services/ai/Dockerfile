@@ -13,6 +13,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HOST=:: PORT=8000 \
     MODELS_DIR=/models CUTOUT_MODEL=${CUTOUT_MODEL} HF_HUB_DISABLE_TELEMETRY=1
 WORKDIR /app
 
+# OpenCV (which MediaPipe brings) needs libgl1 and libglib2.0-0 at import time; MediaPipe's tasks (Pose)
+# load EGL and GLES at start-up even on CPU, so libegl1 and libgles2 too.
+RUN apt-get update && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 libegl1 libgles2 && rm -rf /var/lib/apt/lists/*
+
 # CPU-only torch first (no CUDA libraries), then everything else from PyPI at the pinned versions.
 COPY requirements-web.txt requirements.txt ./
 RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.15.0 torchvision==0.29.2 \

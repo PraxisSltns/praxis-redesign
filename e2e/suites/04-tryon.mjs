@@ -127,4 +127,40 @@ export default async function (H) {
     check(/couldn’t find you in that photo/.test(await body(p)), "says no person was found");
     check((await button(p, "Try again").count()) === 0 && (await button(p, "Use another photo").count()) === 1, "offers another photo, not the same one again");
   }, { premium: true });
+
+  /* A selfie: the body is drawn from his build and height, so the page asks for both and says so. */
+  const dark = async (p, shot, name) => {
+    await p.evaluate(() => document.querySelector("[data-concept]")?.setAttribute("data-mode", "dark"));
+    await p.waitForTimeout(200);
+    await shot(`${name}-dark`);
+    await p.evaluate(() => document.querySelector("[data-concept]")?.setAttribute("data-mode", "light"));
+  };
+  for (const device of ["phone", "desktop"]) {
+    await scenario("P3-4g", "A selfie asks for his build and height, and the request says it is a selfie", device, async (p, shot) => {
+      await toResults(p, A);
+      await toCapture(p);
+      await p.getByRole("radio", { name: /A selfie/ }).click();
+      check(/head and shoulders/.test(await body(p)), "the tips change for a selfie");
+      await shot("selfie-capture");
+      await dark(p, shot, "selfie-capture");
+      await uploadPhoto(p);
+      await toStep(p, "preview");
+      const use = button(p, "Use this selfie");
+      check(await use.isDisabled(), "it can't be sent before the build and height are picked");
+      await p.getByRole("radio", { name: "Athletic" }).click();
+      await p.getByRole("radio", { name: "180 to 190 cm" }).click();
+      check(!(await use.isDisabled()), "it can once both are picked");
+      const small = await p.$$eval(".a-control", (els) => els.filter((e) => e.offsetParent && e.getBoundingClientRect().height < 44).length);
+      check(small === 0, `every choice is at least 44 px tall (${small} smaller)`);
+      await shot("selfie-build");
+      await dark(p, shot, "selfie-build");
+      await use.click();
+      await toStep(p, "result");
+      const r = await record(p);
+      check(r.request.person.framing === "selfie", "the request says it is a selfie");
+      const kept = await p.evaluate(() => JSON.parse(sessionStorage.getItem("praxis_tryon_photo") || "null"));
+      check(kept?.body?.build === "athletic" && kept?.body?.stature === "tall", "the build and height stay with the photo for Try again");
+      check(named(await events(p), "tryon_photo_ready").some((e) => e.properties.framing === "selfie"), "the photo event says selfie, and nothing more about it");
+    }, { premium: true, viewport: device === "phone" ? SIZES[390] : undefined });
+  }
 }

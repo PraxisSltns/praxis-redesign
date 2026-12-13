@@ -32,9 +32,9 @@ export default async function (H) {
       check((await own.count()) === 1 && (await own.locator("input").count()) === 0, "it reads Yours and cannot be unticked or bought");
       const o = response.outfits.find((x) => x.outfitId === (new URL(p.url()).searchParams.get("hero") ?? response.outfits[0].outfitId));
       check(o.pricing.total === o.garments.filter((g) => g.source === "retail").reduce((s, g) => s + g.product.price, 0), "the total counts only pieces to buy");
-      await button(p, /^Check out/).click();
+      await button(p, /^See the pieces/).click();
       await p.waitForTimeout(500);
-      check(!/Your own top/.test(await p.getByRole("dialog", { name: "Check out" }).innerText()), "Check out leaves it out");
+      check(!/Your own top/.test(await p.getByRole("dialog", { name: "The pieces" }).innerText()), "the pieces sheet leaves it out");
       await p.keyboard.press("Escape");
       check(named(await events(p), "wardrobe_item_added").some((e) => e.properties.slot === "top" && e.properties.source === "upload"), "the piece is recorded by type, never by photo");
       check(!(await p.evaluate(() => Object.values(localStorage).some((v) => v.includes("data:image")))), "the photo is not kept on the device");

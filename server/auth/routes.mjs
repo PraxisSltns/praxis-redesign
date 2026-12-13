@@ -17,6 +17,10 @@
  *                                  (server/auth/records.mjs; the page's three-way sync, src/core/accountSync.ts)
  *   DELETE /api/looks           { dedupeKey }  -> { removed } removes the account's look with that key; already gone is 200 too
  *   GET    /api/account/export  -> everything the server keeps for the account, as a JSON download (server/auth/controls.mjs)
+ *   POST   /api/account/premium { plan: "preview" }  -> { user } Premium for the signed-in account, kept on the
+ *                                  server (users.premium). PREMIUM_GRANT says how: "preview" (default) gives it
+ *                                  with no charge, as the page's payment preview says; "off" refuses (403). A
+ *                                  payment provider replaces "preview" once there is one
  *   POST   /api/account/delete  { confirm: "delete" }  -> deletes the account and everything kept with it, ends
  *                                  every session and clears the cookie; ACCOUNT_DELETION_KEEP_CONSENT_DAYS says what is kept
  *
@@ -27,7 +31,7 @@
  */
 import { allowedOrigins } from "../cors.mjs";
 import { db } from "../db.mjs";
-import { readBody } from "../tryon.mjs";
+import { readBody } from "../read-body.mjs";
 import { createAccounts } from "./account.mjs";
 import { createControls } from "./controls.mjs";
 import { createRecords } from "./records.mjs";
@@ -35,8 +39,11 @@ import { AuthError } from "./magic-link.mjs";
 import { appOrigin, authProvider } from "./provider.mjs";
 import { cookieHeader, createSessions, SESSION_DAYS } from "./sessions.mjs";
 
-const PATHS = /^\/api\/(auth\/(start|verify|me|sign-out)|account\/(claim|consents|consents\/withdraw|export|delete)|looks(\/slook_[0-9a-f]{24})?|wardrobe|feedback)$/;
+const PATHS = /^\/api\/(auth\/(start|verify|me|sign-out)|account\/(claim|consents|consents\/withdraw|export|delete|premium)|looks(\/slook_[0-9a-f]{24})?|wardrobe|feedback)$/;
 export const isAccountPath = (pathname) => PATHS.test(pathname);
+
+/** How Premium is given: "preview" (default), at no charge, or "off". */
+export const premiumGrant = (env = process.env) => (env.PREMIUM_GRANT === "off" ? "off" : "preview");
 
 function reply(res, status, payload, headers = {}) {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...headers });
@@ -108,6 +115,13 @@ export async function handleAccount(req, res, pathname, { pool = db(), provider 
     if (pathname === "/api/account/export" && req.method === "GET") {
       const data = await createControls(pool, { env }).export(user);
       return reply(res, 200, data, { "Content-Disposition": `attachment; filename="praxis-account-${data.exportedAt.slice(0, 10)}.json"` });
+    }
+    if (pathname === "/api/account/premium" && req.method === "POST") {
+      const body = await json(req);
+      if (premiumGrant(env) !== "preview") throw new AuthError(403, "not_available", "Premium isn't available yet.");
+      if (body?.plan !== "preview") throw new AuthError(400, "bad_request", 'Send { "plan": "preview" }.');
+      await pool.query("UPDATE users SET premium = true, updated_at = now() WHERE user_id = $1", [user.id]);
+      return reply(res, 200, { user: { ...user, premium: true } });
     }
     if (pathname === "/api/account/delete" && req.method === "POST") {
       const body = await json(req);

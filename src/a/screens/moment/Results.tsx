@@ -4,7 +4,7 @@
  * index. Move between them with the index, a sideways swipe on the print, the arrows under it on
  * desktop, or the arrow keys once the print or the index has focus; it stops at the first and the
  * last. Everything follows the one look in the URL (`hero`), so the photo, the name, the reasons, the
- * pieces, the prices, the total, the feedback, and Check out, Share, Save and Restyle always belong to
+ * pieces, the prices, the total, the feedback and the action row (LookActions) always belong to
  * the same look. A tap or click on the print opens it large to zoom in (LookViewer). Saving needs no
  * account; the completion state offers sign-in afterwards.
  */
@@ -14,10 +14,12 @@ import { motion } from "motion/react";
 import { ChevronLeft, ChevronRight, Maximize2 } from "lucide-react";
 import { Navigate } from "react-router-dom";
 import { track } from "../../../core/analytics";
+import { BUYING_OPEN, TRYON_ADAPTER } from "../../../core/config";
+import { useTryOnReadiness } from "../../lib/tryonReadiness";
 import { recordSelection } from "../../../core/data";
 import { anonymousId } from "../../../core/identity";
 import { FRESH, useGated, useJourney } from "../../lib/journeyContext";
-import { forOccasion, money, occasionLabel, resolveFromResponse, ROLE_LABEL } from "../../lib/looks";
+import { forOccasion, occasionLabel, resolveFromResponse, ROLE_LABEL } from "../../lib/looks";
 import { momentSpine } from "../../lib/spine";
 import { useStylingResponse, useStylingSpec } from "../../lib/styling";
 import { useSwipe } from "../../lib/swipe";
@@ -28,7 +30,8 @@ import { LookViewer } from "../../ui/LookViewer";
 import { RestyleSheet } from "../../ui/RestyleSheet";
 import { ShareSheet } from "../../ui/ShareSheet";
 import { Frame } from "../../ui/Frame";
-import { CHECKOUT_REASON_ID, LookDetails } from "../../ui/LookDetails";
+import { LookActions } from "../../ui/LookActions";
+import { LookDetails } from "../../ui/LookDetails";
 import { LookFeedback } from "../../ui/LookFeedback";
 import { PiecesSheet } from "../../ui/PiecesSheet";
 import { Stage } from "../../ui/Stage";
@@ -117,6 +120,8 @@ export function Results() {
   const hero = resolved?.hero ?? null;
   const recommendationId = response?.recommendationId ?? null;
   const selection = useTrackedSelection(usePieceSelection(hero), hero?.id ?? null, recommendationId);
+  /* See it on me only for a look whose worn pieces are all try-on ready (src/core/tryonReady.ts). */
+  const tryable = useTryOnReadiness(response?.outfits.find((o) => o.outfitId === hero?.id) ?? null, TRYON_ADAPTER === "http");
   const label = occasionLabel(answers.occasion);
   const shared = params.get("via") !== null && !answers.done;
   /** On a shared link, the look the sender had open when they shared: the one they're asking about. */
@@ -139,7 +144,7 @@ export function Results() {
     go("moment/results", { done: "saved" }, { replace: true });
   }, [hero, response, label, store, user, go]);
   const openBuy = useCallback(() => {
-    if (hero && selection.chosen.length > 0) track("checkout_initiated", { recommendationId: recommendationId ?? undefined, outfitId: hero.id, pieces: selection.chosen.length, total: selection.total, priceStatus: hero.priceStatus ?? "example" });
+    if (hero && selection.chosen.length > 0) track(BUYING_OPEN ? "checkout_initiated" : "pieces_viewed", { recommendationId: recommendationId ?? undefined, outfitId: hero.id, pieces: selection.chosen.length, total: selection.total, priceStatus: hero.priceStatus ?? "example" });
     setSheet(true);
   }, [hero, selection, recommendationId]);
 
@@ -239,7 +244,6 @@ export function Results() {
   /* Opened from someone's shared link: show their looks and invite this visitor to get their own. */
   const fresh = href("", FRESH);
   const seeOnMe = () => gated("tryon", () => go("moment/tryon"));
-  const none = selection.chosen.length === 0;
   /* The print: the picture made of these pieces once it passes its checks, else the look's own photo. */
   const printImage = picture.state === "ready" ? picture.url : hero.image;
   const viewerLooks = picture.state === "ready" ? looks.map((l) => (l.id === hero.id ? { ...l, image: picture.url } : l)) : looks;
@@ -316,18 +320,7 @@ export function Results() {
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-1 lg:gap-2">
-              <PrimaryButton onClick={openBuy} disabled={none} aria-describedby={none ? CHECKOUT_REASON_ID : undefined}>
-                Check out
-                {none ? null : <span className="hint">{money(selection.total)}</span>}
-              </PrimaryButton>
-              <TextButton onClick={() => setSharing(true)}>Share</TextButton>
-              <TextButton onClick={save} disabled={saved}>
-                {saved ? "Saved" : "Save"}
-              </TextButton>
-              <TextButton onClick={() => setRestyling(true)} aria-label="Restyle, change an answer">
-                Restyle
-                <span className="hint">Change an answer</span>
-              </TextButton>
+              <LookActions count={selection.chosen.length} total={selection.total} saved={saved} onSave={save} onPieces={openBuy} onShare={() => setSharing(true)} onRestyle={() => setRestyling(true)} />
               {saveFailed ? <SaveFailed /> : null}
             </div>
           )
@@ -361,11 +354,13 @@ export function Results() {
                 <section className="mt-6" aria-label="Make it yours">
                   <p className="a-label text-[var(--muted)]" aria-hidden="true">Make it yours</p>
                   <div className="a-personal mt-3">
-                    <button type="button" onClick={seeOnMe} className="a-personal-card">
-                      <span className="title">See it on me</span>
-                      <span className="line">Preview this look on you.</span>
-                      <PremiumMark show={!premium} price />
-                    </button>
+                    {tryable ? (
+                      <button type="button" onClick={seeOnMe} className="a-personal-card">
+                        <span className="title">See it on me</span>
+                        <span className="line">Preview this look on you.</span>
+                        <PremiumMark show={!premium} price />
+                      </button>
+                    ) : null}
                     <button type="button" onClick={() => go("moment/you/item")} className="a-personal-card">
                       <span className="title">{answers.item ? "Change my piece" : "Use something I own"}</span>
                       <span className="line">{answers.item ? "Build the looks around another piece." : "Build the looks around a piece you have."}</span>

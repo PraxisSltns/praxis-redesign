@@ -125,7 +125,7 @@ export default async function (H) {
       await look("viewer");
       await button(p, "Close").click();
       await p.waitForTimeout(400);
-      await button(p, /^Check out/).click();
+      await button(p, /^See the pieces/).click();
       await look("check-out");
       await p.keyboard.press("Escape");
       await button(p, /^Share/).click();

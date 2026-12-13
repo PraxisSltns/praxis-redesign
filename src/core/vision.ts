@@ -5,6 +5,7 @@
  * whether billable adapters may run at all: when it is off, the registry refuses the call before any
  * request is made, whatever the screens show. Colour reading runs free on the device; the rest are free mocks.
  */
+import type { BuildId, StatureId } from "../shared/body.mjs";
 import { httpTryOn } from "./adapters/tryonHttp";
 import { isOwnPhoto, onDeviceFace, onDeviceGarment } from "./adapters/onDevice";
 import { isLive, serviceColourAdapter, serviceGarmentAdapter } from "./ai/bridge";
@@ -62,6 +63,10 @@ export interface GeneratedImage {
   height?: number;
   /** Where the image is kept: a URL or a storage key. */
   storageRef?: string;
+  /** The engine job that made it, or that failed (so Try again can carry it on from where it stopped). */
+  jobId?: string;
+  /** True when the body in the picture was drawn, not photographed. */
+  bodyDrawn?: boolean;
   createdAt: string;
   retention: { deleteAfter?: string; deletable: boolean };
 }
@@ -82,8 +87,13 @@ export interface GarmentRecognitionAdapter extends Adapter {
 export interface OutfitVisualizationAdapter extends Adapter {
   visualize(outfit: { outfitId: string; garmentIds: string[] }, options?: { signal?: AbortSignal }): Promise<GeneratedImage>;
 }
+/** How a try-on is run: stopped with `signal`; each stage's progress text goes to `onProgress`. */
+export interface TryOnOptions {
+  signal?: AbortSignal;
+  onProgress?: (text: string) => void;
+}
 export interface TryOnAdapter extends Adapter {
-  tryOn(input: TryOnInput, options?: { signal?: AbortSignal }): Promise<GeneratedImage>;
+  tryOn(input: TryOnInput, options?: TryOnOptions): Promise<GeneratedImage>;
 }
 
 export interface TryOnInput {
@@ -92,6 +102,35 @@ export interface TryOnInput {
   outfitId: string;
   garmentIds: string[];
   person: ImageInput;
+  /** "selfie": only the face is in the photo, and the body is drawn from `body` first. */
+  framing?: "full" | "selfie";
+  body?: { build: BuildId; stature: StatureId };
+  /** The moment the look is for (ids only): the picture is set in that place and light. */
+  scene?: TryOnScene;
+  /** A failed engine job to carry on from the stage that failed, instead of starting again. */
+  resumeJob?: string;
+  /** The screen it is shown on: a desktop gets a larger picture. */
+  device?: "phone" | "desktop";
+  /** "approved": dress the avatar he approved, kept in his account, instead of `person`. */
+  avatar?: "approved";
+  /** The look's pieces by id and slot (tryOnPieces in tryonReady.ts), so the server finds their cut-outs. */
+  pieces?: TryOnPiece[];
+}
+
+/** One piece of a look, as the try-on job names it: never a picture or a name. */
+export interface TryOnPiece {
+  source: "reference" | "retail" | "wardrobe";
+  id: string;
+  slot: "top" | "bottom" | "shoes" | "extras";
+  layer?: "outer" | "base" | null;
+}
+
+/** The answers a try-on picture is set in. The server knows the words for each id (server/providers/scene.mjs). */
+export interface TryOnScene {
+  occasion?: string;
+  venue?: string;
+  time?: string;
+  vibe?: string;
 }
 
 /* -------------------------------------------------------------- mocks */
@@ -262,7 +301,7 @@ export function imageServices(
       }
       return visualization.visualize(outfit, options);
     },
-    async tryOn(input: TryOnInput, options?: { signal?: AbortSignal }): Promise<GeneratedImage> {
+    async tryOn(input: TryOnInput, options?: TryOnOptions): Promise<GeneratedImage> {
       if (IMAGE_POLICIES.try_on.status !== "collecting") return notGenerated(input.outfitId, input.garmentIds, "try_on", tryOn.id);
       if (input.person.consentVersion !== IMAGE_POLICIES.try_on.consentVersion) {
         return { ...notGenerated(input.outfitId, input.garmentIds, "try_on", tryOn.id), status: "failed", error: { code: "consent_missing", message: "Consent for this photo is missing or out of date.", retryable: false } };

@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import { consentFor, type ImageCategory } from "../../core/images";
 import { STAND_IN_PORTRAIT } from "../../shared/catalog";
 import { captureFrame, fileToDataUrl, shrinkImage } from "../lib/image";
+import { preparePhoto, PREP_COPY } from "../../core/photoPrep";
 import { Caption, ChoiceList, QuietButton, TextButton } from "./controls";
 import { PhotoConsent, problemText, rejectFile, rejectImage } from "./PhotoConsent";
 
@@ -108,6 +109,23 @@ export function Capture({ videoRef, onStream, onCapture, category = "face_colour
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
+    if (category === "avatar") {
+      // HEIC, PNG and large photos become one JPEG here, before anything is checked or sent.
+      try {
+        setBusy(true);
+        const ready = await preparePhoto(file);
+        if (!ready.ok) {
+          setError(PREP_COPY[ready.problem]);
+          return;
+        }
+        await accept(ready.image, "upload");
+      } catch {
+        setError(PREP_COPY.unreadable);
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     const refused = rejectFile(file, category);
     if (refused) {
       setError(problemText(refused, category));
@@ -148,7 +166,7 @@ export function Capture({ videoRef, onStream, onCapture, category = "face_colour
     <input
       ref={fileRef}
       type="file"
-      accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+      accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
       className="sr-only"
       aria-label="Upload a photo"
       tabIndex={-1}

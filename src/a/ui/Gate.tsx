@@ -115,11 +115,12 @@ function GateDialog({ kind, onClose }: { kind: GateKind; onClose: () => void }) 
   }, [index, steps.length, perform]);
 
   const payment = usePremiumPayment({
-    onPaid: () => {
-      grantPremium();
+    onPaid: async () => {
+      if (!(await grantPremium())) return false;
       if (feature) track("premium_started", { feature });
       setSuccess(true);
       window.setTimeout(perform, SUCCESS_MS);
+      return true;
     },
   });
 
@@ -205,6 +206,11 @@ function GateDialog({ kind, onClose }: { kind: GateKind; onClose: () => void }) 
           <>
             <div className="shrink-0 px-5 pb-4 pt-2 lg:px-8">
               <PremiumTop busy={payment.busy} onApplePay={payment.applePay} />
+              {payment.failed ? (
+                <p role="alert" className="mt-3 text-[13px] leading-5 text-[var(--error)]">
+                  Premium couldn't be started just now. Nothing was charged. Try again.
+                </p>
+              ) : null}
             </div>
             <div className="a-gate-scroll px-5 pb-6 pt-2 lg:px-8 lg:pb-8">
               <PremiumCard busy={payment.busy} onPay={payment.cardPay} />

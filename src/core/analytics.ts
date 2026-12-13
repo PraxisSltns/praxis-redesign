@@ -31,7 +31,7 @@ const REC = { type: "string", required: true } as const;
 const OUTFIT = { type: "string", required: true } as const;
 const QUESTION = { type: "enum", values: ["occasion", "venue", "time", "vibe", "spend"], required: true } as const;
 const FEATURE = { type: "enum", values: ["style_dna", "tryon"], required: true } as const;
-const PHOTO = { type: "enum", values: ["face_colour", "body_fit", "wardrobe_garment", "try_on"], required: true } as const;
+const PHOTO = { type: "enum", values: ["face_colour", "body_fit", "wardrobe_garment", "try_on", "avatar", "wardrobe_tryon"], required: true } as const;
 
 export const EVENTS = {
   landing_viewed: { category: "acquisition", trigger: "The home page is shown, once per visit.", props: { via: { type: "enum", values: ["story", "friend", "link", "none"], required: true } } },
@@ -60,12 +60,14 @@ export const EVENTS = {
 
   size_selected: { category: "commercial", journey: "style_a_moment", trigger: "A size is chosen for a piece in Check out.", props: { outfitId: OUTFIT, garmentId: { type: "string", required: true }, size: { type: "string", required: true } } },
   retailer_redirected: { category: "commercial", journey: "style_a_moment", trigger: "The customer leaves for a retailer's site to buy a piece. Only when a real link exists.", props: { outfitId: OUTFIT, garmentId: { type: "string", required: true }, retailerId: { type: "string", required: true }, route: { type: "enum", values: ["retailer_site", "affiliate"], required: true } } },
+  pieces_viewed: { category: "commercial", journey: "style_a_moment", trigger: "See the pieces is opened while buying is closed, with at least one piece chosen.", props: { recommendationId: { type: "string" }, outfitId: OUTFIT, pieces: { type: "number", required: true }, total: { type: "number", required: true }, priceStatus: { type: "enum", values: ["example", "estimated", "live"], required: true } } },
   checkout_initiated: { category: "commercial", journey: "style_a_moment", trigger: "Check out is opened with at least one piece chosen.", props: { recommendationId: { type: "string" }, outfitId: OUTFIT, pieces: { type: "number", required: true }, total: { type: "number", required: true }, priceStatus: { type: "enum", values: ["example", "estimated", "live"], required: true } } },
 
   look_saved: { category: "retention", journey: "style_a_moment", trigger: "A look is saved, signed in or not.", props: { recommendationId: { type: "string" }, outfitId: OUTFIT, signedIn: { type: "boolean", required: true } } },
   saved_look_reopened: { category: "retention", trigger: "A saved look is opened from Saved looks.", props: { outfitId: OUTFIT } },
   user_returned: { category: "retention", trigger: "A browser that has visited before starts a new visit.", props: { daysSinceLastVisit: { type: "number", required: true }, visits: { type: "number", required: true } } },
   wardrobe_item_added: { category: "retention", journey: "style_a_moment", trigger: "A piece the customer owns is added, from the looks or the wardrobe. Never carries the photo or its name.", props: { slot: { type: "enum", values: ["top", "bottom", "shoes", "extras"], required: true }, source: { type: "enum", values: ["sample", "upload", "described"], required: true }, surface: { type: "enum", values: ["looks", "wardrobe"] } } },
+  wardrobe_item_checked: { category: "retention", trigger: "A wardrobe piece's photo comes back from the try-on check. Never carries the photo or the reason.", props: { slot: { type: "enum", values: ["top", "bottom", "shoes", "extras"], required: true }, ready: { type: "boolean", required: true } } },
   wardrobe_item_edited: { category: "retention", trigger: "A piece in the wardrobe gets a new name, type or colour. Never carries the words.", props: { slot: { type: "enum", values: ["top", "bottom", "shoes", "extras"], required: true } } },
   wardrobe_item_removed: { category: "retention", trigger: "A piece is removed from the wardrobe.", props: { slot: { type: "enum", values: ["top", "bottom", "shoes", "extras"], required: true } } },
   wardrobe_item_used: { category: "retention", journey: "style_a_moment", trigger: "A piece from the wardrobe is used in a set of looks.", props: { slot: { type: "enum", values: ["top", "bottom", "shoes", "extras"], required: true } } },
@@ -80,7 +82,7 @@ export const EVENTS = {
   photo_rejected: { category: "account", trigger: "A photo fails the checks before use. Says why, never the photo.", props: { category: PHOTO, problem: { type: "enum", values: ["not_an_image", "unsupported_type", "too_large", "too_small", "too_dark", "too_bright", "unreadable", "no_face", "colour_cast"], required: true } } },
   photo_deleted: { category: "account", trigger: "The customer deletes a photo they gave.", props: { category: PHOTO } },
   tryon_opened: { category: "engagement", trigger: "See it on me opens for a look, after any gate.", props: { recommendationId: REC, outfitId: { type: "string", required: true } } },
-  tryon_photo_ready: { category: "engagement", trigger: "A try-on photo passes the checks and is shown back. Says how it was taken, never the photo.", props: { source: { type: "enum", values: ["camera", "upload"], required: true } } },
+  tryon_photo_ready: { category: "engagement", trigger: "A try-on photo passes the checks and is shown back. Says how it was taken and whether it is a selfie, never the photo.", props: { source: { type: "enum", values: ["camera", "upload"], required: true }, framing: { type: "enum", values: ["full", "selfie"] } } },
   tryon_submitted: { category: "engagement", trigger: "The customer confirms their photo and a try-on request is made.", props: { requestId: { type: "string", required: true }, outfitId: { type: "string", required: true }, adapter: { type: "string", required: true }, attempt: { type: "number", required: true } } },
   tryon_answered: { category: "engagement", trigger: "The try-on service answers, fails, times out or is cancelled.", props: { requestId: { type: "string", required: true }, status: { type: "enum", values: ["ready", "not_connected", "failed", "timed_out", "cancelled"], required: true }, code: { type: "string" }, durationMs: { type: "number", required: true } } },
   local_data_deleted: { category: "account", trigger: "The customer deletes everything Praxis keeps in this browser. Recorded after, as the first event of a clean slate.", props: {} },

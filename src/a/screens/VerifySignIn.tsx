@@ -34,7 +34,7 @@ export function VerifySignIn() {
       const pending = readJson<{ surface?: string; returnTo?: string }>(local(), SIGNIN_PENDING_KEY);
       writeJson(local(), SIGNIN_PENDING_KEY, null);
       const surface = SURFACES.find((s) => s === pending?.surface) ?? "gate";
-      signIn(answer.user.email, { method: "email", surface }, answer.user.id);
+      signIn(answer.user.email, { method: "email", surface }, answer.user.id, answer.user.premium === true);
       const back = typeof pending?.returnTo === "string" && pending.returnTo.startsWith("/") && !pending.returnTo.startsWith("//") ? pending.returnTo : href("looks");
       navigate(back, { replace: true });
     });

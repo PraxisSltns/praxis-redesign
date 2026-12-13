@@ -136,7 +136,7 @@ Everything else runs on a free, deterministic mock. `/api/health` reports `provi
 - `VITE_TRYON_ADAPTER=http` and `VITE_ALLOW_BILLABLE_IMAGES=true` on the build
 
 **Error handling:**
-- Time limit 45 s.
+- Time limit 125 s on the page. The server's is 40 s, or the provider's own `timeoutMs` (fal 120 s).
 - `invalid_image` says why the photo can't be used and does not retry blindly.
 - A timeout offers Send again.
 - Decline, Retake and Delete are always available (e2e P3-4a to P3-4f, TRY1 to TRY7).

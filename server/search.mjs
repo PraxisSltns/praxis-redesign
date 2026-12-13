@@ -50,6 +50,7 @@ export async function nearest(pool, vector, { slot = null, size = null, limit = 
       `SELECT p.product_id, p.title, p.brand, p.slot, p.layer, p.subcategory, p.colour, p.price_amount, p.currency,
               p.product_url, p.images->>0 AS image, p.cutout_url, r.name AS retailer, p.retailer_id, p.description,
               1 - (p.embedding <=> $1::vector) AS score,
+              EXISTS (SELECT 1 FROM garment_checks g WHERE g.source = 'retail' AND g.owner_key = '' AND g.piece_id = p.product_id AND g.tryon_ready) AS tryon_ready,
               (SELECT array_agg(v.size ORDER BY v.size) FROM product_variants v WHERE v.product_id = p.product_id AND v.available AND v.size IS NOT NULL) AS sizes
        FROM products p JOIN retailers r USING (retailer_id)
        WHERE p.embedding IS NOT NULL AND p.cutout_url IS NOT NULL AND p.removed_at IS NULL AND p.slot IS NOT NULL

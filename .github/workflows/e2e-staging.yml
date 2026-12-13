@@ -1,6 +1,6 @@
 # The browser scenarios (e2e/scenarios.mjs) against the staging site, by hand: Actions > "E2E against
-# staging" > Run workflow. Not on every push: it takes several minutes and needs staging up. It only reads
-# the site the way a visitor does; no secrets are used.
+# staging" > Run workflow. Not on every push: it takes several minutes and needs staging up. It reads the
+# site the way a visitor does; the only secrets are the optional test account's, below.
 #
 # Suites 12 (AI contracts) and 14 (hybrid catalogue) need a server started by the test run itself, with
 # a stand-in Gemini and test store, so they're left out by default against a deployed site. Suite 7 tests
@@ -10,6 +10,11 @@
 # For the same reason the scenarios that need the preview's account (a seeded Premium customer, or the
 # preview's Apple, Google or email sign-in) are skipped here (REAL_SIGN_IN=1) and listed under "Skipped"
 # in the report: on staging that account doesn't exist, so they could only fail. The full local run covers them.
+#
+# With the repository secrets E2E_SESSION and E2E_ACCOUNT_ID set (from `npm run e2e:account` against
+# staging's database, server/auth/test-account.mjs), the seeded Premium scenarios run as that real
+# staging account instead, and only those that press the preview's own sign-in buttons are skipped.
+# The session lasts 30 days; make a new one and update the secret when it ends.
 name: E2E against staging
 
 on:
@@ -53,6 +58,8 @@ jobs:
           BASE_URL: ${{ github.event.inputs.url }}
           SUITE: ${{ github.event.inputs.suites }}
           REAL_SIGN_IN: "1"
+          E2E_SESSION: ${{ secrets.E2E_SESSION }}
+          E2E_ACCOUNT_ID: ${{ secrets.E2E_ACCOUNT_ID }}
         run: npm run e2e
       - name: Keep the report
         if: always()

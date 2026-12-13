@@ -53,7 +53,8 @@ function CardImage({ photo }: { photo: OccasionPhoto }) {
       alt=""
       className="a-card-photo a-transition"
       style={photo.position ? { objectPosition: photo.position } : undefined}
-      fetchPriority="high"
+      // Lowercase: React 18 doesn't know fetchPriority and warns.
+      {...{ fetchpriority: "high" }}
       decoding="async"
       data-photo={photo.base}
     />

@@ -45,7 +45,7 @@ describe.skipIf(!ready)("the batch job and search, on Postgres and Redis", async
   const { closeDb, db } = await import("../../../server/db.mjs");
   const { createClient } = await import("redis");
   const pool = db();
-  const redis = createClient({ url: `${String(process.env.REDIS_URL).replace(/\/\d+$/, "")}/15` });
+  const redis = createClient({ url: `${(process.env.REDIS_URL ?? "redis://localhost").replace(/\/\d+$/, "")}/15` });
   const id = `csv:job-test-${Date.now()}`;
   const retailerId = retailerIdFor(id);
   const only = { retailerId };

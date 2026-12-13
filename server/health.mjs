@@ -5,6 +5,7 @@
  * server with no database still passes its health check and the smoke tests. The ai service is
  * reported but doesn't fail the gateway: nothing on the page depends on it yet.
  */
+import { once } from "node:events";
 import { db } from "./db.mjs";
 import { redis } from "./redis.mjs";
 
@@ -49,6 +50,9 @@ export async function dependencies({ pool = db(), cache = redis(), ai = aiHealth
   const [database, queue, models] = await Promise.all([
     probe(pool, (p) => p.query("SELECT 1"), ms),
     probe(cache, async (c) => {
+      // The client connects on first use: wait for that attempt (within the time limit), or the first
+      // health check after a start says "down" while Redis is fine.
+      if (c.isOpen && !c.isReady) await once(c, "ready");
       if ((await c.ping()) !== "PONG") throw new Error("unexpected reply");
     }, ms),
     probe(ai, (a) => a.check(), ms),
