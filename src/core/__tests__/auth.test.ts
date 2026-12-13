@@ -272,7 +272,7 @@ describe.skipIf(!ready)("signing in, over HTTP", async () => {
     expect((await call("/api/account/delete", { method: "POST", cookie: phone, body: {} })).status).toBe(400);
     expect((await call("/api/account/delete", { method: "POST", cookie: phone, origin: "https://elsewhere.example", body: { confirm: "delete" } })).status).toBe(403);
     const done = await call("/api/account/delete", { method: "POST", cookie: phone, body: { confirm: "delete" } });
-    expect(done.body).toEqual({ deleted: true, signInLinks: 2, keptConsentDays: 0 });
+    expect(done.body).toEqual({ deleted: true, signInLinks: 2, keptConsentDays: 0, sealedPictures: 0 });
     expect(done.cookie).toMatch(/Max-Age=0/);
     expect((await call("/api/auth/me", { cookie: phone })).status).toBe(401);
     expect((await call("/api/auth/me", { cookie: laptop })).status).toBe(401);
